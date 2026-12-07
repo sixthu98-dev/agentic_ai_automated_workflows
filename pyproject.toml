@@ -7,4 +7,7 @@ markers = [
   "eval_batch_slo: validates evaluation batch success-rate and duration SLOs",
   "application_integration: exercises the application processing path and contract integration",
   "system_wide_evaluation: checks cross-layer execution and evaluation invariants",
+  "tool_execution_contract: unit tests for governed tool execution decisions and boundaries",
+  "execution_adapter_contract: verifies persistence and tool adapter port contracts",
+  "fault_injection: verifies fail-closed behavior under injected component failures",
 ]
