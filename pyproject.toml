@@ -5,4 +5,6 @@ addopts = "-ra --strict-markers"
 markers = [
   "protocol_message_contract: validates the repository's protocol message envelope",
   "eval_batch_slo: validates evaluation batch success-rate and duration SLOs",
+  "application_integration: exercises the application processing path and contract integration",
+  "system_wide_evaluation: checks cross-layer execution and evaluation invariants",
 ]
