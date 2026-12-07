@@ -1,8 +1,17 @@
 """Small deterministic evaluation-batch SLO contract used by CI."""
 
 from collections.abc import Mapping, Sequence
-from math import ceil
+from math import ceil, isfinite
 from typing import Any
+
+
+def _finite_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return isfinite(float(value))
+    except (OverflowError, ValueError):
+        return False
 
 
 def evaluate_batch(
@@ -14,21 +23,31 @@ def evaluate_batch(
     """Evaluate success-rate and p95-latency thresholds for a non-empty batch."""
     if not records:
         raise ValueError("evaluation batch must not be empty")
-    if not 0 < minimum_success_rate <= 1:
-        raise ValueError("minimum_success_rate must be in (0, 1]")
-    if maximum_p95_latency_ms <= 0:
-        raise ValueError("maximum_p95_latency_ms must be positive")
+    if (
+        not _finite_number(minimum_success_rate)
+        or not 0 < minimum_success_rate <= 1
+    ):
+        raise ValueError("minimum_success_rate must be a finite number in (0, 1]")
+    if (
+        not _finite_number(maximum_p95_latency_ms)
+        or maximum_p95_latency_ms <= 0
+    ):
+        raise ValueError("maximum_p95_latency_ms must be a finite positive number")
 
     latencies: list[float] = []
     successes = 0
     for index, record in enumerate(records):
+        if not isinstance(record, Mapping):
+            raise ValueError(f"record {index} must be a mapping")
         if "success" not in record or "latency_ms" not in record:
             raise ValueError(f"record {index} requires success and latency_ms")
         if not isinstance(record["success"], bool):
             raise ValueError(f"record {index} success must be boolean")
         latency = record["latency_ms"]
-        if isinstance(latency, bool) or not isinstance(latency, (int, float)) or latency < 0:
-            raise ValueError(f"record {index} latency_ms must be a non-negative number")
+        if not _finite_number(latency) or latency < 0:
+            raise ValueError(
+                f"record {index} latency_ms must be a finite non-negative number"
+            )
         successes += int(record["success"])
         latencies.append(float(latency))
 

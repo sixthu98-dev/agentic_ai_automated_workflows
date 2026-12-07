@@ -1,3 +1,5 @@
+import pytest
+
 from data_platform.contracts.boundary_checks import (
     validate_layer_boundary,
     validate_protocol_message,
@@ -33,6 +35,17 @@ def test_protocol_message_contract_rejects_unknown_layer():
     )
 
 
+@pytest.mark.parametrize("invalid_layer", ["", "   ", None, [], {}, 42])
+@pytest.mark.parametrize("field", ["source_layer", "target_layer"])
+def test_protocol_message_contract_rejects_non_string_or_empty_layers(
+    field, invalid_layer
+):
+    message = valid_message()
+    message[field] = invalid_layer
+    errors = validate_protocol_message(message)
+    assert f"{field} must be a non-empty string" in errors
+
+
 def test_protocol_message_contract_rejects_unsupported_schema_version():
     message = valid_message()
     message["schema_version"] = "9.9"
@@ -42,3 +55,9 @@ def test_protocol_message_contract_rejects_unsupported_schema_version():
 def test_layer_boundary_allows_only_registered_layers():
     assert validate_layer_boundary("governance", "integration")
     assert not validate_layer_boundary("governance", "unknown")
+
+
+@pytest.mark.parametrize("invalid_layer", ["", "  ", None, [], {}, 42])
+def test_layer_boundary_rejects_invalid_layer_types_and_empty_values(invalid_layer):
+    assert not validate_layer_boundary(invalid_layer, "integration")
+    assert not validate_layer_boundary("governance", invalid_layer)

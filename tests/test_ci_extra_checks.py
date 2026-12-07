@@ -1,0 +1,83 @@
+import json
+from pathlib import Path
+
+from scripts.ci_extra_checks import build_verification_report
+
+
+def write_junit(path: Path, *, failures: int = 0):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f'<testsuites tests="1" failures="{failures}" errors="0">'
+        f'<testsuite name="fixture" tests="1" failures="{failures}" errors="0">'
+        '<testcase classname="fixture" name="case"/>'
+        '</testsuite></testsuites>',
+        encoding="utf-8",
+    )
+
+
+def valid_gate_results():
+    return {
+        "schema_version": "1.0",
+        "execution_id": "test-execution",
+        "execution_status": "COMPLETED",
+        "gates": {
+            "protocol_message_contract": {
+                "status": "PASS",
+                "return_code": 0,
+                "junit_path": "artifacts/test-evidence/protocol-message-contract.xml",
+            },
+            "eval_batch_slo": {
+                "status": "PASS",
+                "return_code": 0,
+                "junit_path": "artifacts/test-evidence/eval-batch-slo.xml",
+            },
+            "node_smoke": {
+                "status": "PASS",
+                "return_code": 0,
+                "junit_path": "artifacts/test-evidence/node-client.xml",
+            },
+        },
+    }
+
+
+def populate_evidence(root: Path, *, node_failures: int = 0):
+    evidence = root / "artifacts" / "test-evidence"
+    for name in (
+        "protocol-message-contract.xml",
+        "eval-batch-slo.xml",
+        "pytest.xml",
+    ):
+        write_junit(evidence / name)
+    write_junit(evidence / "node-client.xml", failures=node_failures)
+    return evidence
+
+
+def test_verification_report_binds_pass_to_actual_gate_results(tmp_path):
+    evidence = populate_evidence(tmp_path)
+    report = build_verification_report(valid_gate_results(), evidence, root=tmp_path)
+    assert report["status"] == "PASS"
+    assert report["extra"] == {"total": 3}
+    assert report["required_checks"] == {
+        "protocol_message_contract": "PASS",
+        "eval_batch_slo": "PASS",
+        "junit_evidence": "PASS",
+    }
+    assert report["supplemental_checks"]["node_smoke"] == "PASS"
+
+
+def test_verification_report_does_not_pass_missing_gate_attestation(tmp_path):
+    evidence = populate_evidence(tmp_path)
+    results = valid_gate_results()
+    del results["gates"]["protocol_message_contract"]
+    report = build_verification_report(results, evidence, root=tmp_path)
+    assert report["status"] == "FAIL"
+    assert report["required_checks"]["protocol_message_contract"] == "NOT_RUN"
+    assert report["required_checks"]["junit_evidence"] == "NOT_RUN"
+
+
+def test_verification_report_fails_when_node_junit_reports_failure(tmp_path):
+    evidence = populate_evidence(tmp_path, node_failures=1)
+    report = build_verification_report(valid_gate_results(), evidence, root=tmp_path)
+    assert report["status"] == "FAIL"
+    assert report["required_checks"]["junit_evidence"] == "FAIL"
+    assert any("failures/errors" in error for error in report["errors"])

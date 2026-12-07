@@ -37,3 +37,32 @@ def test_eval_batch_slo_fails_when_p95_exceeds_limit():
 def test_eval_batch_slo_rejects_empty_batch():
     with pytest.raises(ValueError, match="must not be empty"):
         evaluate_batch([])
+
+
+@pytest.mark.parametrize(
+    "latency", [float("nan"), float("inf"), float("-inf"), True, "100", -1]
+)
+def test_eval_batch_slo_rejects_invalid_latency_values(latency):
+    with pytest.raises(ValueError, match="finite non-negative number"):
+        evaluate_batch([{"success": True, "latency_ms": latency}])
+
+
+@pytest.mark.parametrize(
+    ("parameter", "value"),
+    [
+        ("minimum_success_rate", float("nan")),
+        ("minimum_success_rate", float("inf")),
+        ("minimum_success_rate", True),
+        ("maximum_p95_latency_ms", float("nan")),
+        ("maximum_p95_latency_ms", float("inf")),
+        ("maximum_p95_latency_ms", False),
+    ],
+)
+def test_eval_batch_slo_rejects_invalid_numeric_thresholds(parameter, value):
+    with pytest.raises(ValueError):
+        evaluate_batch([{"success": True, "latency_ms": 1}], **{parameter: value})
+
+
+def test_eval_batch_slo_rejects_non_mapping_record():
+    with pytest.raises(ValueError, match="must be a mapping"):
+        evaluate_batch([None])

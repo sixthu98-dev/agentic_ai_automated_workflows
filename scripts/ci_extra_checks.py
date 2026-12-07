@@ -1,4 +1,4 @@
-"""Fail-closed CI evidence and required-gate validation."""
+"""Fail-closed CI gate attestation and JUnit evidence validation."""
 
 from __future__ import annotations
 
@@ -6,7 +6,9 @@ import hashlib
 import json
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "artifacts" / "test-evidence"
@@ -15,54 +17,146 @@ REQUIRED_CHECKS = (
     "eval_batch_slo",
     "junit_evidence",
 )
+GATE_FILES = {
+    "protocol_message_contract": "protocol-message-contract.xml",
+    "eval_batch_slo": "eval-batch-slo.xml",
+    "node_smoke": "node-client.xml",
+}
+JUNIT_FILES = (
+    "protocol-message-contract.xml",
+    "eval-batch-slo.xml",
+    "node-client.xml",
+    "pytest.xml",
+)
 
 
-def validate_junit(path: Path) -> dict[str, int | str]:
+def validate_junit(path: Path, root: Path = ROOT) -> dict[str, int | str]:
+    relative = str(path.relative_to(root))
     if not path.is_file() or path.stat().st_size == 0:
-        raise ValueError(f"missing or empty JUnit evidence: {path.relative_to(ROOT)}")
-    root = ET.parse(path).getroot()
-    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+        raise ValueError(f"missing or empty JUnit evidence: {relative}")
+    parsed = ET.parse(path).getroot()
+    suites = [parsed] if parsed.tag == "testsuite" else list(parsed.iter("testsuite"))
     if not suites:
-        raise ValueError(f"no testsuite found in {path.relative_to(ROOT)}")
+        raise ValueError(f"no testsuite found in {relative}")
     totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     for suite in suites:
         for key in totals:
             totals[key] += int(suite.attrib.get(key, "0"))
     if totals["tests"] <= 0:
-        raise ValueError(f"JUnit evidence contains zero tests: {path.relative_to(ROOT)}")
+        raise ValueError(f"JUnit evidence contains zero tests: {relative}")
     if totals["failures"] or totals["errors"]:
-        raise ValueError(f"JUnit evidence reports failures/errors: {path.relative_to(ROOT)}")
-    return {"path": str(path.relative_to(ROOT)), **totals}
+        raise ValueError(f"JUnit evidence reports failures/errors: {relative}")
+    return {"path": relative, **totals}
+
+
+def _gate_status(
+    gates: Mapping[str, Any], name: str, expected_junit: str
+) -> str:
+    entry = gates.get(name)
+    if not isinstance(entry, Mapping):
+        return "NOT_RUN"
+    status = entry.get("status")
+    if status == "NOT_RUN":
+        return "NOT_RUN"
+    if status != "PASS" or entry.get("return_code") != 0:
+        return "FAIL"
+    if entry.get("junit_path") != expected_junit:
+        return "FAIL"
+    return "PASS"
+
+
+def build_verification_report(
+    gate_results: Any, evidence_dir: Path, root: Path = ROOT
+) -> dict[str, Any]:
+    report: dict[str, Any] = {
+        "schema_version": "1.0",
+        "status": "FAIL",
+        "required_checks": {name: "NOT_RUN" for name in REQUIRED_CHECKS},
+        "supplemental_checks": {"node_smoke": "NOT_RUN"},
+        "extra": {"total": 3},
+        "junit": {},
+        "errors": [],
+    }
+    if not isinstance(gate_results, Mapping):
+        report["errors"].append("gate-results.json is missing or is not an object")
+        report["required_checks"]["junit_evidence"] = "FAIL"
+        return report
+    if gate_results.get("schema_version") != "1.0":
+        report["errors"].append("unsupported gate-results schema_version")
+        report["required_checks"]["junit_evidence"] = "FAIL"
+        return report
+    if gate_results.get("execution_status") != "COMPLETED":
+        report["errors"].append("gate execution did not complete")
+        report["required_checks"]["junit_evidence"] = "FAIL"
+        return report
+
+    gates = gate_results.get("gates")
+    if not isinstance(gates, Mapping):
+        gates = {}
+        report["errors"].append("gate-results.gates is missing or is not an object")
+
+    for name, junit_name in GATE_FILES.items():
+        report["supplemental_checks" if name == "node_smoke" else "required_checks"][
+            name
+        ] = _gate_status(
+            gates,
+            name,
+            f"artifacts/test-evidence/{junit_name}",
+        )
+
+    required_gate_statuses = (
+        report["required_checks"]["protocol_message_contract"],
+        report["required_checks"]["eval_batch_slo"],
+        report["supplemental_checks"]["node_smoke"],
+    )
+    if any(status != "PASS" for status in required_gate_statuses):
+        report["required_checks"]["junit_evidence"] = (
+            "FAIL" if "FAIL" in required_gate_statuses else "NOT_RUN"
+        )
+        report["errors"].append(
+            "JUnit evidence cannot pass unless each test command has a PASS attestation"
+        )
+        return report
+
+    try:
+        for name in JUNIT_FILES:
+            path = evidence_dir / name
+            item = validate_junit(path, root=root)
+            item["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+            report["junit"][name] = item
+    except (OSError, ValueError, ET.ParseError) as exc:
+        report["required_checks"]["junit_evidence"] = "FAIL"
+        report["errors"].append(str(exc))
+        return report
+
+    report["required_checks"]["junit_evidence"] = "PASS"
+    report["status"] = "PASS"
+    return report
 
 
 def main() -> int:
-    report: dict[str, object] = {"required_checks": {}, "extra": {"total": 3}}
-    try:
-        pytest = validate_junit(EVIDENCE / "pytest.xml")
-        node = validate_junit(EVIDENCE / "node-client.xml")
-        report["required_checks"] = {
-            "protocol_message_contract": "PASS",
-            "eval_batch_slo": "PASS",
-            "junit_evidence": "PASS",
-        }
-        artifacts = {}
-        for item in (pytest, node):
-            path = ROOT / str(item["path"])
-            artifacts[str(item["path"])] = {
-                **item,
-                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-            }
-        report["junit"] = artifacts
-        report["status"] = "PASS"
-    except (OSError, ValueError, ET.ParseError) as exc:
-        report["status"] = "FAIL"
-        report["error"] = str(exc)
-        report["required_checks"] = {
-            name: ("FAIL" if name == "junit_evidence" else "NOT_RUN")
-            for name in REQUIRED_CHECKS
-        }
     EVIDENCE.mkdir(parents=True, exist_ok=True)
-    (EVIDENCE / "verification-report.json").write_text(
+    gate_results_path = EVIDENCE / "gate-results.json"
+    try:
+        gate_results = json.loads(gate_results_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        gate_results = None
+        load_error = str(exc)
+    else:
+        load_error = None
+
+    report = build_verification_report(gate_results, EVIDENCE)
+    if load_error:
+        report["errors"].append(f"unable to load gate-results.json: {load_error}")
+        report["required_checks"]["junit_evidence"] = "FAIL"
+        report["status"] = "FAIL"
+    if gate_results_path.is_file():
+        report["gate_results_sha256"] = hashlib.sha256(
+            gate_results_path.read_bytes()
+        ).hexdigest()
+
+    report_path = EVIDENCE / "verification-report.json"
+    report_path.write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     print(json.dumps(report, indent=2, sort_keys=True))

@@ -23,6 +23,15 @@ REQUIRED_MESSAGE_FIELDS = (
 )
 
 
+def _is_allowed_layer(value: Any) -> bool:
+    """Check type and non-empty value before allowlist membership."""
+    return (
+        isinstance(value, str)
+        and bool(value.strip())
+        and value in ALLOWED_LAYERS
+    )
+
+
 def validate_protocol_message(message: Any) -> list[str]:
     """Return contract violations; an empty list means the envelope is valid."""
     if not isinstance(message, Mapping):
@@ -44,7 +53,10 @@ def validate_protocol_message(message: Any) -> list[str]:
         errors.append("schema_version must be '1.0'")
 
     for field in ("source_layer", "target_layer"):
-        if message[field] not in ALLOWED_LAYERS:
+        value = message[field]
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"{field} must be a non-empty string")
+        elif value not in ALLOWED_LAYERS:
             errors.append(f"{field} is not an allowed architecture layer")
 
     if not isinstance(message["payload"], Mapping):
@@ -53,6 +65,6 @@ def validate_protocol_message(message: Any) -> list[str]:
     return errors
 
 
-def validate_layer_boundary(source_layer: str, target_layer: str) -> bool:
-    """Allow only declared architecture layers at both ends of a message."""
-    return source_layer in ALLOWED_LAYERS and target_layer in ALLOWED_LAYERS
+def validate_layer_boundary(source_layer: Any, target_layer: Any) -> bool:
+    """Allow only non-empty registered layer names at both ends."""
+    return _is_allowed_layer(source_layer) and _is_allowed_layer(target_layer)
