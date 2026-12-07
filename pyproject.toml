@@ -1,0 +1,8 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-ra --strict-markers"
+markers = [
+  "protocol_message_contract: validates the repository's protocol message envelope",
+  "eval_batch_slo: validates evaluation batch success-rate and duration SLOs",
+]
