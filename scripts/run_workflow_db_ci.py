@@ -31,10 +31,14 @@ def write_json(path: Path, value: dict[str, Any]) -> None:
 
 def clear_stale_evidence() -> None:
     EVIDENCE.mkdir(parents=True, exist_ok=True)
+    generated_names = {
+        "gate-results.json",
+        "gate-results.json.tmp",
+        "verification-report.json",
+        "verification-report.json.tmp",
+    }
     for path in EVIDENCE.iterdir():
-        if path.is_file() and (
-            path.suffix == ".xml" or path.name in {"gate-results.json", "verification-report.json"}
-        ):
+        if path.is_file() and (path.suffix == ".xml" or path.name in generated_names):
             path.unlink()
 
 
@@ -45,7 +49,11 @@ def merge_junit_files(paths: list[Path], destination: Path) -> None:
         if not path.is_file():
             continue
         parsed = ET.parse(path).getroot()
-        children = [parsed] if parsed.tag == "testsuite" else list(parsed.findall("testsuite"))
+        children = (
+            [parsed]
+            if parsed.tag == "testsuite"
+            else list(parsed.findall("testsuite"))
+        )
         for suite in children:
             suites.append(suite)
             for key in totals:
@@ -110,7 +118,7 @@ def main() -> int:
     node_xml = "artifacts/test-evidence/node-client.xml"
     failures = 0
 
-    failures += run_gate(
+    gate_return_code = run_gate(
         results,
         "protocol_message_contract",
         [
@@ -123,7 +131,9 @@ def main() -> int:
         ],
         "artifacts/test-evidence/protocol-message-contract.xml",
     )
-    failures += run_gate(
+    failures += int(gate_return_code != 0)
+
+    gate_return_code = run_gate(
         results,
         "eval_batch_slo",
         [
@@ -136,18 +146,26 @@ def main() -> int:
         ],
         "artifacts/test-evidence/eval-batch-slo.xml",
     )
-    failures += run_gate(
+    failures += int(gate_return_code != 0)
+
+    gate_return_code = run_gate(
         results,
         "node_smoke",
         ["npm", "run", "test:ci"],
         node_xml,
         {"TEST_EVIDENCE_DIR": str(EVIDENCE)},
     )
+    failures += int(gate_return_code != 0)
 
-    merge_junit_files(
-        [protocol_xml, eval_xml],
-        EVIDENCE / "pytest.xml",
-    )
+    try:
+        merge_junit_files(
+            [protocol_xml, eval_xml],
+            EVIDENCE / "pytest.xml",
+        )
+    except (OSError, ValueError, ET.ParseError) as exc:
+        print(f"Unable to create aggregate Python JUnit: {exc}", file=sys.stderr)
+        failures += 1
+
     results["execution_status"] = "COMPLETED"
     results["finished_at"] = utc_now()
     write_json(RESULTS_PATH, results)
@@ -156,8 +174,7 @@ def main() -> int:
     print("+", " ".join(report_command), flush=True)
     try:
         report_result = subprocess.run(report_command, cwd=ROOT, check=False)
-        if report_result.returncode != 0:
-            failures += 1
+        failures += int(report_result.returncode != 0)
     except OSError as exc:
         print(f"Unable to create verification report: {exc}", file=sys.stderr)
         failures += 1
