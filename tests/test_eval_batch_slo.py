@@ -26,7 +26,7 @@ def test_eval_batch_slo_fails_below_success_rate_threshold():
 
 def test_eval_batch_slo_fails_when_p95_exceeds_limit():
     records = [
-        {"success": True, "latency_ms": 1500 if index == 19 else 100}
+        {"success": True, "latency_ms": 1500 if index >= 18 else 100}
         for index in range(20)
     ]
     result = evaluate_batch(records)
