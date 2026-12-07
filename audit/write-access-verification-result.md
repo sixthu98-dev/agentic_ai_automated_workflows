@@ -12,17 +12,16 @@
 - Main branch HEAD before write: `f226aed16f719e83d22d8ca4d1cb729a1997b8ea`
 - Existing marker blob SHA: `4b7be53e757a2e258ec7fba031625e2a148eb728`
 
-## Verification procedure
-1. Create this file on the feature branch only.
-2. Record the commit SHA returned by the GitHub Contents API.
-3. Read this exact path back from the same feature branch and compare its content.
-4. Read the main branch HEAD again and compare it with the pre-write baseline.
+## Verification results
+- Feature-branch content write: PASS
+- GitHub Contents API commit SHA: `0749e7c6965f003b86516ef342cf2db37483fb9e`
+- Read-after-write: PASS; the exact artifact path was fetched from the target feature branch and content matched.
+- Read-back blob SHA: `fd3302253a21f7868b3805b6a3d3ddc97f30bf5c`
+- Feature branch HEAD after write: `0749e7c6965f003b86516ef342cf2db37483fb9e`
+- Main branch HEAD after write: `f226aed16f719e83d22d8ca4d1cb729a1997b8ea`
+- Main HEAD unchanged: PASS; before/after SHA values are identical.
 
-## Results
-- Feature-branch content write: PENDING
-- GitHub commit SHA returned: PENDING
-- Read-after-write content verification: PENDING
-- Main HEAD unchanged: PENDING
+## Governance conclusion
+The GitHub Connector successfully performed a content write on the designated feature branch, returned a commit SHA, and allowed read-after-write verification. The main branch was not modified by this test. No merge, pull request, force update, or branch protection change was performed.
 
-## Governance
-This is a bounded write-access test. No merge, pull request, force update, branch protection change, or main-branch write is authorized by this test.
+This verifies the tested feature-branch content-write path. It does not independently establish organization-wide permissions or prove that every GitHub write endpoint is authorized.
