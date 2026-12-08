@@ -110,6 +110,7 @@ def main() -> int:
             "eval_batch_slo": {"status": "NOT_RUN"},
             "perplexity_provider_adapter": {"status": "NOT_RUN"},
             "node_smoke": {"status": "NOT_RUN"},
+            "linux_secret_service_github_governance": {"status": "NOT_RUN"},
         },
     }
     write_json(RESULTS_PATH, results)
@@ -117,6 +118,7 @@ def main() -> int:
     protocol_xml = EVIDENCE / "protocol-message-contract.xml"
     eval_xml = EVIDENCE / "eval-batch-slo.xml"
     provider_xml = EVIDENCE / "perplexity-provider-adapter.xml"
+    secret_service_xml = EVIDENCE / "linux-secret-service-github-governance.xml"
     node_xml = "artifacts/test-evidence/node-client.xml"
     failures = 0
 
@@ -138,6 +140,12 @@ def main() -> int:
             "artifacts/test-evidence/perplexity-provider-adapter.xml",
             "tests/test_perplexity_provider_adapter.py",
             provider_xml,
+        ),
+        (
+            "linux_secret_service_github_governance",
+            "artifacts/test-evidence/linux-secret-service-github-governance.xml",
+            "tests/test_linux_secret_service_github_governance.py",
+            secret_service_xml,
         ),
     ]
     for name, junit_path, test_path, output_path in gates:
