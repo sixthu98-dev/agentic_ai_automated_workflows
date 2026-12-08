@@ -192,7 +192,7 @@ def endpoint_registry():
         endpoint_id="repo.contents.read",
         api_type="REST",
         method_or_operation="GET",
-        path_or_operation="/repos/{owner}/{repo}/contents/{path}",
+        path_or_operation="/repos/sixthu98-dev/agentic_ai_automated_workflows/contents/README.md",
         accepted_credential_types=frozenset({"github_pat", "github_app_installation_token"}),
         required_permissions=frozenset({"contents:read"}),
         resource_scope="repository",
@@ -207,7 +207,7 @@ def request():
         target_repository="sixthu98-dev/agentic_ai_automated_workflows",
         api_type="REST",
         method_or_operation="GET",
-        path_or_operation="/repos/{owner}/{repo}/contents/{path}",
+        path_or_operation="/repos/sixthu98-dev/agentic_ai_automated_workflows/contents/README.md",
     )
 
 
@@ -259,7 +259,7 @@ def test_credential_policy_denies_endpoint_path_mismatch(metadata):
         target_owner="sixthu98-dev",
         target_repository="sixthu98-dev/agentic_ai_automated_workflows",
         api_type="REST", method_or_operation="DELETE",
-        path_or_operation="/repos/{owner}/{repo}/contents/{path}",
+        path_or_operation="/repos/sixthu98-dev/agentic_ai_automated_workflows/contents/README.md",
     )
     assert policy.evaluate(
         request=changed_request, metadata=metadata, evidence=evidence()
