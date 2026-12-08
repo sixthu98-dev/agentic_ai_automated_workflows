@@ -148,21 +148,27 @@ class LinuxSecretServiceAdapter:
         collection = self._get_collection()
         self._ensure_unlocked(collection)
         try:
+            if list(collection.search_items(metadata.attributes())):
+                raise SecretMetadataConflict(
+                    "Credential metadata already exists; explicit rotation is required"
+                )
             collection.create_item(
                 metadata.label,
                 metadata.attributes(),
                 secret,
-                replace=True,
+                replace=False,
                 content_type="application/octet-stream",
             )
+        except SecretMetadataConflict:
+            raise
         except Exception as exc:
             if type(exc).__name__ == "LockedException":
                 raise SecretCollectionLocked(
                     "Secret Service collection is locked"
-                ) from exc
+                ) from None
             raise SecretServiceAdapterError(
                 "Unable to store credential in Secret Service"
-            ) from exc
+            ) from None
 
     def retrieve(self, metadata: CredentialMetadata) -> bytes:
         collection = self._get_collection()
