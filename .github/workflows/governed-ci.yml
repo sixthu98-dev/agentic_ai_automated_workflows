@@ -55,7 +55,7 @@ jobs:
           name: governed-ci-evidence-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/test-evidence/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
 
   full-regression:
     name: full-regression
@@ -105,4 +105,4 @@ jobs:
           name: full-regression-evidence-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/full-regression/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
