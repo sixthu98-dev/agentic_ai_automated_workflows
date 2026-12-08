@@ -117,6 +117,16 @@ def test_secret_adapter_stores_and_retrieves_bytes_without_secret_attributes(met
     assert fake.collection.items[0].secret == secret
 
 
+def test_secret_adapter_refuses_implicit_replacement(metadata):
+    fake = FakeSecretStorage()
+    adapter = LinuxSecretServiceAdapter(secretstorage_module=fake)
+    adapter.store(metadata, b"first")
+    with pytest.raises(SecretMetadataConflict):
+        adapter.store(metadata, b"second")
+    assert len(fake.collection.items) == 1
+    assert fake.collection.items[0].secret == b"first"
+
+
 def test_secret_adapter_fails_closed_when_collection_locked(metadata):
     fake = FakeSecretStorage()
     fake.collection.locked = True
@@ -195,6 +205,9 @@ def request():
         actor_identity="operator-1",
         target_owner="sixthu98-dev",
         target_repository="sixthu98-dev/agentic_ai_automated_workflows",
+        api_type="REST",
+        method_or_operation="GET",
+        path_or_operation="/repos/{owner}/{repo}/contents/{path}",
     )
 
 
@@ -205,6 +218,7 @@ def evidence(**overrides):
         "owner": "sixthu98-dev",
         "repository": "sixthu98-dev/agentic_ai_automated_workflows",
         "permissions": frozenset({"contents:read"}),
+        "actor_authorized": True,
     }
     values.update(overrides)
     return CredentialEvidence(**values)
@@ -236,6 +250,28 @@ def test_credential_policy_denies_wrong_repository(metadata):
         evidence=evidence(repository="sixthu98-dev/other"),
     )
     assert result.outcome == "DENY"
+
+
+def test_credential_policy_denies_endpoint_path_mismatch(metadata):
+    policy = GitHubCredentialPolicy(endpoint_registry())
+    changed_request = CredentialRequest(
+        endpoint_id="repo.contents.read", actor_identity="operator-1",
+        target_owner="sixthu98-dev",
+        target_repository="sixthu98-dev/agentic_ai_automated_workflows",
+        api_type="REST", method_or_operation="DELETE",
+        path_or_operation="/repos/{owner}/{repo}/contents/{path}",
+    )
+    assert policy.evaluate(
+        request=changed_request, metadata=metadata, evidence=evidence()
+    ).outcome == "DENY"
+
+
+def test_credential_policy_denies_actor_without_credential_authority(metadata):
+    policy = GitHubCredentialPolicy(endpoint_registry())
+    assert policy.evaluate(
+        request=request(), metadata=metadata,
+        evidence=evidence(actor_authorized=False),
+    ).outcome == "DENY"
 
 
 def test_credential_policy_denies_missing_permission(metadata):
@@ -284,13 +320,15 @@ def test_credential_provider_resolves_only_after_allow(metadata):
 def test_installation_token_cache_checks_scope_permission_and_expiry():
     now = datetime.now(timezone.utc)
     cache = InstallationTokenCache()
-    cache.put(EphemeralInstallationToken(
+    token_entry = EphemeralInstallationToken(
         token=b"ephemeral",
         owner="sixthu98-dev",
         repository="sixthu98-dev/agentic_ai_automated_workflows",
         permissions=frozenset({"contents:read"}),
         expires_at=now + timedelta(minutes=30),
-    ))
+    )
+    assert "ephemeral" not in repr(token_entry)
+    cache.put(token_entry)
     assert cache.get(
         owner="sixthu98-dev",
         repository="sixthu98-dev/agentic_ai_automated_workflows",
