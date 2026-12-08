@@ -175,7 +175,7 @@ def main() -> int:
 
     try:
         merge_junit_files(
-            [protocol_xml, eval_xml, provider_xml],
+            [protocol_xml, eval_xml, provider_xml, secret_service_xml],
             EVIDENCE / "pytest.xml",
         )
     except (OSError, ValueError, ET.ParseError) as exc:
