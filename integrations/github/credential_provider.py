@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import re
 from typing import Literal
 
 from integrations.secrets.linux_secret_service import (
@@ -60,6 +61,23 @@ class GitHubCredentialPolicy:
     def __init__(self, registry: GitHubEndpointRegistry) -> None:
         self._registry = registry
 
+    @staticmethod
+    def _matches_rest_path(template: str, actual: str, owner: str, repository: str) -> bool:
+        if not all(isinstance(value, str) and value for value in (template, actual, owner, repository)):
+            return False
+        if "/" not in repository:
+            return False
+        repo_owner, repo_name = repository.split("/", 1)
+        if repo_owner.casefold() != owner.casefold():
+            return False
+        pattern = re.escape(template)
+        pattern = pattern.replace(r"\{owner\}", re.escape(owner))
+        pattern = pattern.replace(r"\{repo\}", re.escape(repo_name))
+        pattern = pattern.replace(r"\{path\}", r".+")
+        if re.search(r"\{[^{}]+\}", pattern):
+            return False
+        return re.fullmatch(pattern, actual, flags=re.IGNORECASE) is not None
+
     def evaluate(
         self,
         *,
@@ -73,12 +91,20 @@ class GitHubCredentialPolicy:
             return CredentialDecision("DENY", "GitHub endpoint is not registered")
         if not isinstance(request.actor_identity, str) or not request.actor_identity.strip():
             return CredentialDecision("DENY", "requesting actor identity is missing")
-        if (
-            request.api_type != endpoint.api_type
-            or request.method_or_operation != endpoint.method_or_operation
-            or request.path_or_operation != endpoint.path_or_operation
-        ):
-            return CredentialDecision("DENY", "request does not match the registered endpoint contract")
+        if request.api_type != endpoint.api_type:
+            return CredentialDecision("DENY", "request API type does not match endpoint contract")
+        if endpoint.api_type == "REST":
+            if request.method_or_operation.upper() != endpoint.method_or_operation.upper():
+                return CredentialDecision("DENY", "request method does not match endpoint contract")
+            if not self._matches_rest_path(
+                endpoint.path_or_operation,
+                request.path_or_operation,
+                request.target_owner,
+                request.target_repository,
+            ):
+                return CredentialDecision("DENY", "request path does not match endpoint resource scope")
+        elif request.path_or_operation != endpoint.path_or_operation or request.method_or_operation != endpoint.method_or_operation:
+            return CredentialDecision("DENY", "GraphQL operation does not match endpoint contract")
         if evidence.verified is not True or not isinstance(evidence.identity, str) or not evidence.identity.strip():
             return CredentialDecision("ESCALATE", "credential identity evidence is unverified")
         if evidence.actor_authorized is not True:
