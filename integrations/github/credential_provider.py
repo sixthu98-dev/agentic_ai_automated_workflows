@@ -7,7 +7,7 @@ identity, repository scope, or permission.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -30,6 +30,7 @@ class CredentialEvidence:
     owner: str
     repository: str
     permissions: frozenset[str]
+    actor_authorized: bool
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,9 @@ class CredentialRequest:
     actor_identity: str
     target_owner: str
     target_repository: str
+    api_type: str
+    method_or_operation: str
+    path_or_operation: str
 
 
 @dataclass(frozen=True)
@@ -69,8 +73,20 @@ class GitHubCredentialPolicy:
             return CredentialDecision("DENY", "GitHub endpoint is not registered")
         if not isinstance(request.actor_identity, str) or not request.actor_identity.strip():
             return CredentialDecision("DENY", "requesting actor identity is missing")
-        if not evidence.verified or not evidence.identity.strip():
+        if (
+            request.api_type != endpoint.api_type
+            or request.method_or_operation != endpoint.method_or_operation
+            or request.path_or_operation != endpoint.path_or_operation
+        ):
+            return CredentialDecision("DENY", "request does not match the registered endpoint contract")
+        if evidence.verified is not True or not isinstance(evidence.identity, str) or not evidence.identity.strip():
             return CredentialDecision("ESCALATE", "credential identity evidence is unverified")
+        if evidence.actor_authorized is not True:
+            return CredentialDecision("DENY", "requesting actor is not authorized to use this credential")
+        if not all(isinstance(value, str) and value.strip() for value in (request.target_owner, request.target_repository, evidence.owner, evidence.repository)):
+            return CredentialDecision("DENY", "credential resource scope evidence is invalid")
+        if not isinstance(evidence.permissions, frozenset):
+            return CredentialDecision("DENY", "credential permission evidence is invalid")
         if metadata.credential_type not in endpoint.accepted_credential_types:
             return CredentialDecision("DENY", "credential type is incompatible with endpoint")
         if evidence.owner.casefold() != request.target_owner.casefold():
@@ -123,7 +139,7 @@ class GitHubCredentialProvider:
 class EphemeralInstallationToken:
     """Short-lived token kept in process memory only; never persisted here."""
 
-    token: bytes
+    token: bytes = field(repr=False)
     owner: str
     repository: str
     permissions: frozenset[str]
