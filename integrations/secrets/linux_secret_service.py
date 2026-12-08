@@ -87,7 +87,7 @@ class LinuxSecretServiceAdapter:
             except ImportError as exc:
                 raise SecretServiceUnavailable(
                     "SecretStorage dependency is not installed"
-                ) from exc
+                ) from None
         self._secretstorage = secretstorage_module
         self._connection: Any | None = None
         self._collection: Any | None = None
@@ -106,7 +106,7 @@ class LinuxSecretServiceAdapter:
         except Exception as exc:
             raise SecretServiceUnavailable(
                 "Unable to connect to the Secret Service session"
-            ) from exc
+            ) from None
         self._connection = connection
         self._collection = collection
         return collection
@@ -118,7 +118,7 @@ class LinuxSecretServiceAdapter:
         except Exception as exc:
             raise SecretServiceUnavailable(
                 "Unable to inspect Secret Service collection state"
-            ) from exc
+            ) from None
         if locked:
             raise SecretCollectionLocked("Secret Service collection is locked")
 
@@ -137,10 +137,10 @@ class LinuxSecretServiceAdapter:
             if type(exc).__name__ == "PromptDismissedException":
                 raise SecretPromptDismissed(
                     "Secret Service unlock was dismissed"
-                ) from exc
+                ) from None
             raise SecretServiceUnavailable(
                 "Secret Service unlock operation failed"
-            ) from exc
+            ) from None
 
     def store(self, metadata: CredentialMetadata, secret: bytes) -> None:
         if not isinstance(secret, bytes) or not secret:
@@ -188,10 +188,10 @@ class LinuxSecretServiceAdapter:
             if type(exc).__name__ == "LockedException":
                 raise SecretCollectionLocked(
                     "Secret Service collection is locked"
-                ) from exc
+                ) from None
             raise SecretServiceAdapterError(
                 "Unable to retrieve credential from Secret Service"
-            ) from exc
+            ) from None
         if not isinstance(secret, bytes) or not secret:
             raise SecretServiceAdapterError(
                 "Secret Service returned an invalid credential payload"
@@ -215,7 +215,7 @@ class LinuxSecretServiceAdapter:
         except Exception as exc:
             raise SecretServiceAdapterError(
                 "Unable to delete credential from Secret Service"
-            ) from exc
+            ) from None
 
     def close(self) -> None:
         connection, self._connection = self._connection, None
@@ -226,7 +226,7 @@ class LinuxSecretServiceAdapter:
             except Exception as exc:
                 raise SecretServiceUnavailable(
                     "Unable to close Secret Service connection"
-                ) from exc
+                ) from None
 
     def __enter__(self) -> "LinuxSecretServiceAdapter":
         self._get_collection()
