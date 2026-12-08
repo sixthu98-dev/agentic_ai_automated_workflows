@@ -192,7 +192,7 @@ def endpoint_registry():
         endpoint_id="repo.contents.read",
         api_type="REST",
         method_or_operation="GET",
-        path_or_operation="/repos/sixthu98-dev/agentic_ai_automated_workflows/contents/README.md",
+        path_or_operation="/repos/{owner}/{repo}/contents/{path}",
         accepted_credential_types=frozenset({"github_pat", "github_app_installation_token"}),
         required_permissions=frozenset({"contents:read"}),
         resource_scope="repository",
