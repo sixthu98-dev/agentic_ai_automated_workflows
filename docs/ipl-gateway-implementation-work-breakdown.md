@@ -210,7 +210,7 @@ Acceptance:
 | M5 — Evidence and CI | WP9-WP10 | Integrity-bound evidence and CI gates | Full regression + JUnit pass |
 | M6 — Conditional activation | WP11 | Restricted live adapter activation | Provisioning gates + human approval |
 
-Do not start M3 before M1/M2 contracts are accepted. Do not enable M7/M8 execution before Gateway authorization and response validation are enforced. Do not activate M6 while Enterprise prerequisites remain pending.
+Do not start M3 before M1/M2 contracts are accepted. Do not enable WP7/WP8 execution before Gateway authorization and response validation are enforced. Do not activate M6 while Enterprise prerequisites remain pending.
 
 ## 5. Suggested additive module boundaries
 
