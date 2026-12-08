@@ -17,6 +17,7 @@ REQUIRED_CHECKS = (
     "eval_batch_slo",
     "perplexity_provider_adapter",
     "linux_secret_service_github_governance",
+    "git_credential_helper",
     "junit_evidence",
 )
 GATE_FILES = {
@@ -24,6 +25,7 @@ GATE_FILES = {
     "eval_batch_slo": "eval-batch-slo.xml",
     "perplexity_provider_adapter": "perplexity-provider-adapter.xml",
     "linux_secret_service_github_governance": "linux-secret-service-github-governance.xml",
+    "git_credential_helper": "git-credential-helper.xml",
     "node_smoke": "node-client.xml",
 }
 JUNIT_FILES = (
@@ -31,6 +33,7 @@ JUNIT_FILES = (
     "eval-batch-slo.xml",
     "perplexity-provider-adapter.xml",
     "linux-secret-service-github-governance.xml",
+    "git-credential-helper.xml",
     "node-client.xml",
     "pytest.xml",
 )
@@ -79,7 +82,7 @@ def build_verification_report(
         "status": "FAIL",
         "required_checks": {name: "NOT_RUN" for name in REQUIRED_CHECKS},
         "supplemental_checks": {"node_smoke": "NOT_RUN"},
-        "extra": {"total": 5},
+        "extra": {"total": 6},
         "junit": {},
         "errors": [],
     }
@@ -118,6 +121,7 @@ def build_verification_report(
         report["required_checks"]["eval_batch_slo"],
         report["required_checks"]["perplexity_provider_adapter"],
         report["required_checks"]["linux_secret_service_github_governance"],
+        report["required_checks"]["git_credential_helper"],
         report["supplemental_checks"]["node_smoke"],
     )
     if any(status != "PASS" for status in required_gate_statuses):
