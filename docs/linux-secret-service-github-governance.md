@@ -38,3 +38,43 @@ The host package/service owner, default collection, unlock prompt, and desktop-s
 - No API operation may execute until IPL and Tool Governance Gateway authorize it.
 - A Secret Service unlock prompt is not a GitHub write approval or delegated push-protection bypass review.
 - This adapter does not change the existing model-provider governance interfaces.
+
+## Git credential helper adapter
+
+The Git integration is a protocol adapter, not a second credential store. The
+GitCredentialHelper implements Git's key=value helper protocol and delegates
+credential retrieval to GitHubCredentialProvider. The provider still evaluates
+the exact registered endpoint contract and verified actor/identity/repository/
+permission evidence before it asks LinuxSecretServiceAdapter for secret bytes.
+
+Supported behavior:
+
+- get: accepts only HTTPS github.com remotes with an explicit owner/repository
+  path; verifies that the injected governed request scope matches that remote;
+  returns username/password fields in Git's credential-helper format.
+- store: intentionally ignored. Git cannot enroll or rotate a durable credential
+  through this helper; use a separately authorized credential-enrollment flow.
+- erase: intentionally ignored. Credential revocation/deletion must use an
+  explicit governed lifecycle operation, not Git's automatic helper callback.
+- Unknown actions, malformed/duplicate protocol fields, non-GitHub remotes,
+  remote-scope mismatches, and invalid token payloads fail closed.
+
+Repository path scoping is mandatory. Before using a helper for an HTTPS remote,
+set credential.useHttpPath=true in the repository's local Git config. Without
+it, Git may omit the repository path from the helper request and this adapter
+will refuse to resolve a repository-scoped credential.
+
+The adapter intentionally has no standalone CLI bootstrap yet. A deployment
+entrypoint must construct GitHubCredentialProvider and inject an
+authorization-context resolver supplied by the running IPL + Tool Governance
+Gateway integration. That resolver must derive the actual intended GitHub API
+operation and return verified evidence; it must not manufacture permissions
+from Git config or from the fact that a Keyring item exists. The entrypoint can
+then call helper.handle(sys.argv[1], sys.stdin.read(), sys.stdout.buffer).
+Until that governed runtime bootstrap exists, do not register a guessed helper
+command in Git config.
+
+Git config should contain only the helper command and non-secret options. Never
+place PATs, App private keys, or installation tokens in Git config, remote URLs,
+shell arguments, environment dumps, or CI artifacts. Do not add a fallback
+plaintext helper such as store or cache alongside this fail-closed adapter.
