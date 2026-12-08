@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 from scripts.ci_extra_checks import build_verification_report
@@ -31,6 +30,11 @@ def valid_gate_results():
                 "return_code": 0,
                 "junit_path": "artifacts/test-evidence/eval-batch-slo.xml",
             },
+            "perplexity_provider_adapter": {
+                "status": "PASS",
+                "return_code": 0,
+                "junit_path": "artifacts/test-evidence/perplexity-provider-adapter.xml",
+            },
             "node_smoke": {
                 "status": "PASS",
                 "return_code": 0,
@@ -45,6 +49,7 @@ def populate_evidence(root: Path, *, node_failures: int = 0):
     for name in (
         "protocol-message-contract.xml",
         "eval-batch-slo.xml",
+        "perplexity-provider-adapter.xml",
         "pytest.xml",
     ):
         write_junit(evidence / name)
@@ -56,10 +61,11 @@ def test_verification_report_binds_pass_to_actual_gate_results(tmp_path):
     evidence = populate_evidence(tmp_path)
     report = build_verification_report(valid_gate_results(), evidence, root=tmp_path)
     assert report["status"] == "PASS"
-    assert report["extra"] == {"total": 3}
+    assert report["extra"] == {"total": 4}
     assert report["required_checks"] == {
         "protocol_message_contract": "PASS",
         "eval_batch_slo": "PASS",
+        "perplexity_provider_adapter": "PASS",
         "junit_evidence": "PASS",
     }
     assert report["supplemental_checks"]["node_smoke"] == "PASS"
@@ -72,6 +78,16 @@ def test_verification_report_does_not_pass_missing_gate_attestation(tmp_path):
     report = build_verification_report(results, evidence, root=tmp_path)
     assert report["status"] == "FAIL"
     assert report["required_checks"]["protocol_message_contract"] == "NOT_RUN"
+    assert report["required_checks"]["junit_evidence"] == "NOT_RUN"
+
+
+def test_verification_report_denies_missing_provider_gate(tmp_path):
+    evidence = populate_evidence(tmp_path)
+    results = valid_gate_results()
+    del results["gates"]["perplexity_provider_adapter"]
+    report = build_verification_report(results, evidence, root=tmp_path)
+    assert report["status"] == "FAIL"
+    assert report["required_checks"]["perplexity_provider_adapter"] == "NOT_RUN"
     assert report["required_checks"]["junit_evidence"] == "NOT_RUN"
 
 

@@ -15,16 +15,19 @@ EVIDENCE = ROOT / "artifacts" / "test-evidence"
 REQUIRED_CHECKS = (
     "protocol_message_contract",
     "eval_batch_slo",
+    "perplexity_provider_adapter",
     "junit_evidence",
 )
 GATE_FILES = {
     "protocol_message_contract": "protocol-message-contract.xml",
     "eval_batch_slo": "eval-batch-slo.xml",
+    "perplexity_provider_adapter": "perplexity-provider-adapter.xml",
     "node_smoke": "node-client.xml",
 }
 JUNIT_FILES = (
     "protocol-message-contract.xml",
     "eval-batch-slo.xml",
+    "perplexity-provider-adapter.xml",
     "node-client.xml",
     "pytest.xml",
 )
@@ -73,7 +76,7 @@ def build_verification_report(
         "status": "FAIL",
         "required_checks": {name: "NOT_RUN" for name in REQUIRED_CHECKS},
         "supplemental_checks": {"node_smoke": "NOT_RUN"},
-        "extra": {"total": 3},
+        "extra": {"total": 4},
         "junit": {},
         "errors": [],
     }
@@ -96,9 +99,12 @@ def build_verification_report(
         report["errors"].append("gate-results.gates is missing or is not an object")
 
     for name, junit_name in GATE_FILES.items():
-        report["supplemental_checks" if name == "node_smoke" else "required_checks"][
-            name
-        ] = _gate_status(
+        destination = (
+            report["supplemental_checks"]
+            if name == "node_smoke"
+            else report["required_checks"]
+        )
+        destination[name] = _gate_status(
             gates,
             name,
             f"artifacts/test-evidence/{junit_name}",
@@ -107,6 +113,7 @@ def build_verification_report(
     required_gate_statuses = (
         report["required_checks"]["protocol_message_contract"],
         report["required_checks"]["eval_batch_slo"],
+        report["required_checks"]["perplexity_provider_adapter"],
         report["supplemental_checks"]["node_smoke"],
     )
     if any(status != "PASS" for status in required_gate_statuses):
