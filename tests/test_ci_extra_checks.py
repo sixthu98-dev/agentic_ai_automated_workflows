@@ -35,6 +35,11 @@ def valid_gate_results():
                 "return_code": 0,
                 "junit_path": "artifacts/test-evidence/perplexity-provider-adapter.xml",
             },
+            "linux_secret_service_github_governance": {
+                "status": "PASS",
+                "return_code": 0,
+                "junit_path": "artifacts/test-evidence/linux-secret-service-github-governance.xml",
+            },
             "node_smoke": {
                 "status": "PASS",
                 "return_code": 0,
@@ -50,6 +55,7 @@ def populate_evidence(root: Path, *, node_failures: int = 0):
         "protocol-message-contract.xml",
         "eval-batch-slo.xml",
         "perplexity-provider-adapter.xml",
+        "linux-secret-service-github-governance.xml",
         "pytest.xml",
     ):
         write_junit(evidence / name)
@@ -61,11 +67,12 @@ def test_verification_report_binds_pass_to_actual_gate_results(tmp_path):
     evidence = populate_evidence(tmp_path)
     report = build_verification_report(valid_gate_results(), evidence, root=tmp_path)
     assert report["status"] == "PASS"
-    assert report["extra"] == {"total": 4}
+    assert report["extra"] == {"total": 5}
     assert report["required_checks"] == {
         "protocol_message_contract": "PASS",
         "eval_batch_slo": "PASS",
         "perplexity_provider_adapter": "PASS",
+        "linux_secret_service_github_governance": "PASS",
         "junit_evidence": "PASS",
     }
     assert report["supplemental_checks"]["node_smoke"] == "PASS"
