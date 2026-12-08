@@ -108,6 +108,7 @@ def main() -> int:
         "gates": {
             "protocol_message_contract": {"status": "NOT_RUN"},
             "eval_batch_slo": {"status": "NOT_RUN"},
+            "perplexity_provider_adapter": {"status": "NOT_RUN"},
             "node_smoke": {"status": "NOT_RUN"},
         },
     }
@@ -115,51 +116,58 @@ def main() -> int:
 
     protocol_xml = EVIDENCE / "protocol-message-contract.xml"
     eval_xml = EVIDENCE / "eval-batch-slo.xml"
+    provider_xml = EVIDENCE / "perplexity-provider-adapter.xml"
     node_xml = "artifacts/test-evidence/node-client.xml"
     failures = 0
 
-    gate_return_code = run_gate(
-        results,
-        "protocol_message_contract",
-        [
-            sys.executable,
-            "-m",
-            "pytest",
+    gates = [
+        (
+            "protocol_message_contract",
+            "artifacts/test-evidence/protocol-message-contract.xml",
             "tests/test_protocol_message_contract.py",
-            "-v",
-            f"--junitxml={protocol_xml}",
-        ],
-        "artifacts/test-evidence/protocol-message-contract.xml",
-    )
-    failures += int(gate_return_code != 0)
-
-    gate_return_code = run_gate(
-        results,
-        "eval_batch_slo",
-        [
-            sys.executable,
-            "-m",
-            "pytest",
+            protocol_xml,
+        ),
+        (
+            "eval_batch_slo",
+            "artifacts/test-evidence/eval-batch-slo.xml",
             "tests/test_eval_batch_slo.py",
-            "-v",
-            f"--junitxml={eval_xml}",
-        ],
-        "artifacts/test-evidence/eval-batch-slo.xml",
-    )
-    failures += int(gate_return_code != 0)
+            eval_xml,
+        ),
+        (
+            "perplexity_provider_adapter",
+            "artifacts/test-evidence/perplexity-provider-adapter.xml",
+            "tests/test_perplexity_provider_adapter.py",
+            provider_xml,
+        ),
+    ]
+    for name, junit_path, test_path, output_path in gates:
+        return_code = run_gate(
+            results,
+            name,
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                test_path,
+                "-v",
+                f"--junitxml={output_path}",
+            ],
+            junit_path,
+        )
+        failures += int(return_code != 0)
 
-    gate_return_code = run_gate(
+    return_code = run_gate(
         results,
         "node_smoke",
         ["npm", "run", "test:ci"],
         node_xml,
         {"TEST_EVIDENCE_DIR": str(EVIDENCE)},
     )
-    failures += int(gate_return_code != 0)
+    failures += int(return_code != 0)
 
     try:
         merge_junit_files(
-            [protocol_xml, eval_xml],
+            [protocol_xml, eval_xml, provider_xml],
             EVIDENCE / "pytest.xml",
         )
     except (OSError, ValueError, ET.ParseError) as exc:
