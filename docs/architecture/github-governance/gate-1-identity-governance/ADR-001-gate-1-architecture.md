@@ -1,8 +1,8 @@
 # ADR-001 — Gate 1 Identity Governance Architecture
 
-- **Status:** Proposed — pending review
+- **Status:** Proposed — consolidated mapping; pending independent review
 - **Date:** 2026-12-11
-- **Scope:** GitHub credential identity, access restriction, repository scope, and token lifecycle governance
+- **Scope:** Four Gate 1 primary modules plus the shared G1-C01 credential/resource-scope control
 - **Related plan:** PR #7, WP0 (repository audit and contract baseline)
 - **Decision owner:** To be assigned
 
@@ -33,16 +33,18 @@ Establish **Gate 1 — GitHub Identity Governance** as a domain-specific enforce
 
 Gate 1 validates identity and credential/resource constraints for a proposed GitHub operation. It does not replace IPL authority, the Orchestrator, or the Gateway.
 
-### 2.1 Gate 1 modules
+### 2.1 Canonical Gate 1 modules and shared control
 
-Use the module identifiers present in the supplied Gate 1 test matrix:
+The authoritative mapping is CANONICAL-MODULE-MAP.md. Exactly four primary modules are defined:
 
-- **G1-M01 — Identity Validation / Resolution:** validate the token or installation identity using an approved GitHub verification operation; resolve the actor from verified evidence.
-- **G1-M02 — PAT Access Restriction:** enforce credential-type policy and reject disallowed or over-privileged PAT scope.
-- **G1-M03 — Repository Access Governance:** bind verified credential access to the exact target owner/repository.
-- **G1-M04 — Token Lifecycle Governance:** require expiry evidence, reject non-expiring tokens, and emit a near-expiry warning/audit event.
+- **G1-M01 — Identity Validation:** derive the effective actor only from trusted, verified authentication context and independently verified GitHub identity evidence.
+- **G1-M02 — PAT Access Restriction:** enforce GitHub Enterprise PAT access policy and IPL-owned PAT-specific credential/permission policy. External and internal decisions remain separately attributable.
+- **G1-M03 — PAT Lifecycle Governance:** validate PAT expiry evidence and IPL lifecycle requirements. GitHub App installation-token expiry is handled by its type-specific credential adapter, not by treating the App token as a PAT.
+- **G1-M04 — Approval Governance:** independently validate GitHub Fine-grained PAT approval and IPL operation-level human approval where applicable.
 
-The supplied test matrix does not define an independent Approval Governance module. Any approval/HITL workflow must be specified as a separate requirement and must not be silently represented as covered by G1-M01 through G1-M04.
+**Shared control G1-C01 — Credential & Resource Scope Binding** applies across PAT and GitHub App credential types. It validates exact principal/credential/resource/operation binding. It is not a fifth primary module and MUST NOT be placed under PAT-only G1-M02.
+
+Repository-scope cases TC-G1-06 and TC-G1-07 are assigned to G1-C01 while retaining their stable test IDs.
 
 ### 2.2 Identity trust boundary
 
@@ -100,7 +102,18 @@ The existing credential provider's local ALLOW is necessary for its own resoluti
 ## 6. Open decisions
 
 1. Select and document the trusted runtime authentication mechanism and verifier interface.
-2. Define authoritative evidence sources for PAT scopes, App installation permissions, repository selection, and token expiry.
-3. Define stable Gate 1 reason codes and the interface to IPL's ALLOW/DENY/MODIFY/ESCALATE decision.
-4. Decide whether approval governance is a separate Gate 1 module or a shared HITL control, with an explicit requirement and test set.
-5. Recover the complete Gate 1 source specification before declaring its requirements fully baselined.
+2. Verify authoritative GitHub API evidence sources for PAT permissions, Enterprise PAT policy, PAT expiry, Fine-grained PAT approval, and App installation repository selection.
+3. Finalize the PAT permission allowlist/denylist and approval-gated operation registry.
+4. Define the credential-type-specific expiry adapter for GitHub App installation tokens.
+5. Finalize the canonical reason-code registry and evidence schema before runtime implementation.
+
+The four-module mapping and G1-C01 shared-control boundary are resolved by this ADR and CANONICAL-MODULE-MAP.md. They are no longer open decisions.
+## 7. Specification correction decision — version 1.1.0
+
+The Enterprise PAT policy, approval, lifecycle, and evidence contracts are enumerated in the canonical map, component specification, decision contract, test specification, and traceability matrix. Fine-grained PAT and Classic PAT access restrictions are independent policy settings. Enterprise access modes are `ALLOW_ORGS_CONFIGURE`, `RESTRICT`, and `ALLOW`; only the delegated mode uses Organization override. Enterprise `RESTRICT` and `ALLOW` cannot be overridden by an Organization. The documented public-resource exception does not grant write permission or bypass IPL/Gateway checks.
+
+Fine-grained PAT approval uses Enterprise modes `ALLOW_ORGS_TO_CONFIGURE`, `REQUIRE_APPROVAL`, and `DISABLE_APPROVAL`; delegated mode follows Organization approval requirements. Public-resource reads do not require Organization approval. Organization-owner-created fine-grained PATs are automatically approved under Organization policy. Classic PAT approval is NOT_APPLICABLE while G1-M02 access restriction remains active.
+
+Fine-grained PAT uses the 366-day default maximum lifetime unless a stricter configured maximum applies. Classic PAT has no default expiry requirement unless an Enterprise/Organization maximum is configured. IPL maximum age is a separate internal control. GitHub App installation-token `expires_at` is validated only by its own adapter.
+
+The additional executable suites are reference policy/schema tests, not production Gate 1 runtime. They do not confer Runtime Implementation Acceptance, merge authorization, or production activation.
