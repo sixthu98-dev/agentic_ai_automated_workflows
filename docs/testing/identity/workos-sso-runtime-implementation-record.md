@@ -2,60 +2,67 @@
 
 - Architecture: ARD-SSO-001 v1.0.1
 - Test baseline: TST-SSO-001 v1.0.0
-- Branch: feat/workos-sso-runtime-acceptance-20261211
+- Runtime branch: feat/workos-sso-runtime-acceptance-20261211
 - Runtime: Node.js 22.16.0
 - SDK: @workos-inc/node 12.4.1
+- Browser test driver: Playwright 1.65.2
 - Mode: Standalone WorkOS SSO API; AuthKit is not used
 
-## Implemented boundaries
+## Implemented runtime boundaries
 
 | Component | Responsibility |
 |---|---|
 | Express application | Main application mounts request-scoped session middleware before SSO routes. |
-| Session persistence | Redis-backed Express session Store; production has no MemoryStore fallback. |
-| Login transaction store | Redis state digest keys, browser-session binding, expiry, and atomic Lua consume. |
-| Stateful orchestrator | Creates state and correlates each callback before profile and identity resolution. |
+| Session persistence | Redis-backed Express session Store; production does not use MemoryStore. |
+| Login transaction store | Redis state-digest keys, browser-session binding, expiry, and atomic Lua consume. |
+| Stateful orchestrator | Creates state and correlates callbacks before profile and identity resolution. |
 | IPL | Denies unknown operations and validates the pre-authenticated transaction context. |
 | Tool Governance Gateway | Enforces pre-execution IPL ALLOW and post-execution WorkOS response validation. |
 | WorkOS adapter | Encapsulates pinned SDK standalone SSO methods. |
-| Local identity repository | Maps stable WorkOS profile ID within verified organization and tenant. |
+| Local identity repository | Maps stable WorkOS profile ID within verified organization and tenant. Unknown profiles are persisted as PENDING and denied. |
 | Application authorization | Evaluates tenant/user/resource/operation grants on protected requests. |
 | Audit sink | Persists sanitized decision and identity-resolution metadata in PostgreSQL. |
+| Readiness | /healthz is liveness; /readyz fails closed unless Redis and PostgreSQL probes succeed. |
 
 ## Security and deployment configuration
 
-The runtime requires explicit values for state TTL, idle/absolute session lifetimes, cookie Secure/SameSite, session secret, trusted SSO connection allowlist, organization-to-tenant mapping, Redis, and PostgreSQL.
+The runtime requires explicit values for state TTL, idle/absolute session lifetimes, cookie Secure/SameSite, session secret, trusted SSO connection allowlist, organization-to-tenant mapping, Redis, and PostgreSQL. Production callback URIs must use HTTPS.
 
-The example file contains local-development placeholders, not approved production values. Production requires HTTPS, Secure cookies, explicit reverse-proxy trust, shared stores, least-privilege credentials, and an approved identity mapping/provisioning process.
+Browser-supplied organization/connection values are not forwarded to WorkOS. Local identity auto-provisioning is disabled. Email/domain is not used as the identity key. The browser redirect is not routed through the Tool Governance Gateway; server-side code exchange is governed. Pre-authentication browser session persistence occurs before state/redirect creation. Session rotation happens only after provider profile, organization, connection, and local identity validation.
 
-Browser-supplied organization/connection values are not forwarded to WorkOS. Local identity auto-provisioning is disabled. Email/domain is not used as the identity key. The browser redirect is not routed through the Tool Governance Gateway; the server-side code exchange is governed. Pre-authentication browser session persistence occurs before login state/redirect creation. The application session is rotated only after profile, organization, connection, and local identity validation.
+The pending-link table records unlinked external profile references for controlled review. A production admin approval workflow is not yet implemented. The E2E test performs a database fixture link in an ephemeral CI database only; that is not production approval evidence.
 
-## CI execution evidence
+## Reproducible CI evidence
 
-- CI run: https://github.com/sixthu98-dev/agentic_ai_automated_workflows/actions/runs/48779136091
-- Tested commit: 09803bf9512aae12a29fd06e46e9ddc2992b1fb1
-- JUnit/provenance artifact: artifact 16518179825
-- Result: 26 total cases; 25 passed, 0 failed, 1 skipped.
-- SSO-001 through SSO-020: all 20 executed cases passed.
-- Redis multi-instance shared-session/state integration: passed.
-- PostgreSQL tenant-scoped identity/permission/audit integration: passed.
-- JavaScript syntax validation and database migration: passed.
-- Provenance records exact repository, branch, commit, Node runtime, SDK version, test specification, and result.
+- Verified CI run: https://github.com/sixthu98-dev/agentic_ai_automated_workflows/actions/runs/48780868087
+- Verified commit: 8d2d23d8614459bdaf04753726120067dc7d6f29
+- JUnit/provenance artifact: 16520358845
+- JUnit result: 30 total test cases; 30 passed; 0 failed; 0 skipped.
+- COMPAT-001/002/003: PASS.
+- SEC-CONFIG-001/002 and SEC-LOG-001: PASS.
+- SSO-001..SSO-020: PASS.
+- Redis multi-instance shared-session/state integration: PASS.
+- PostgreSQL identity/permission/audit integration: PASS.
+- Unknown-profile PENDING/no-auto-provision integration: PASS.
+- PRD-001/002 readiness checks: PASS.
+- Clean npm ci, JavaScript syntax validation, and PostgreSQL migration: PASS.
+- Provenance binds repository, branch, exact commit SHA, Node runtime, SDK version, test specification, and result.
 
-## Outstanding acceptance conditions
+The subsequent latest runtime change makes /readyz fail closed when no readiness callback is configured. CI must be rerun against the final documentation/implementation commit before this newer commit is called fully verified.
 
-- COMPAT-003 was skipped because package-lock.json is not committed. CI used npm install, not npm ci; reproducible clean-install acceptance is outstanding.
-- Live WorkOS Test Organization staging E2E has NOT RUN. CI uses deterministic fake WorkOS responses for SSO route tests; it does not prove a real customer IdP connection.
-- Independent technical review of runtime enforcement is NOT RECORDED.
-- Production configuration, operational monitoring, store HA/TLS, and deployment readiness are NOT ACCEPTED.
+## Staging E2E status
 
-## Current status
+A manual GitHub Actions workflow and Playwright test are committed:
+- Workflow: .github/workflows/workos-sso-staging-e2e.yml
+- Test: test/staging/workos-sso.e2e.test.js
+- Runbook: docs/testing/identity/workos-sso-staging-e2e-runbook.md
 
-- Runtime source: IMPLEMENTED ON FEATURE BRANCH.
-- Executable SSO test cases: 20/20 PASS in the recorded CI run.
-- Overall executable suite: 25 PASS / 0 FAIL / 1 SKIP.
-- Gate A: PASS — specification baseline unchanged.
-- Gate B: NOT ACCEPTED — real WorkOS staging E2E and independent review remain outstanding.
-- Gate C: PARTIAL — CI execution and evidence passed; lockfile/COMPAT-003 reproducibility condition remains outstanding.
-- Independent acceptance: NOT ACCEPTED.
-- Production readiness: NOT ESTABLISHED.
+The live workflow requires the workos-sso-staging GitHub Environment secrets and WorkOS Staging Test IdP connection. Those account-specific secrets have not been configured or exposed to this session. The actual staging Test IdP E2E has NOT RUN. Mock-provider CI is not a substitute.
+
+## Current acceptance status
+
+- Gate A: PASS — specification baseline remains unchanged.
+- Gate B: NOT ACCEPTED — real staging Test IdP E2E and independent reviewer approval remain outstanding.
+- Gate C: PASS at commit 8d2d23d... — committed lockfile, npm ci, 30/30 JUnit tests and provenance; rerun the final changed commit before release.
+- Independent Acceptance: NOT RECORDED — separate qualified reviewer required.
+- Production Readiness: NOT ESTABLISHED — see the production readiness checklist for remaining infrastructure, security, operational, and approval blockers.
