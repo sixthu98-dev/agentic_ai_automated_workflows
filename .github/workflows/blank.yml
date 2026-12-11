@@ -1,36 +1,81 @@
-# This is a basic workflow to help you get started with Actions
-
-name: CI
-
-# Controls when the workflow will run
+name: WorkOS SSO Runtime Verification
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    branches: [ "main" ]
+    branches:
+      - feat/workos-sso-runtime-acceptance-20261211
   pull_request:
-    branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches:
+      - main
   workflow_dispatch:
-
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  contents: read
+concurrency:
+  group: workos-sso-runtime-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  verify:
+    name: Runtime, integration, and evidence verification
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
+    services:
+      redis:
+        image: redis:7.4.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      postgres:
+        image: postgres:16.6-alpine
+        env:
+          POSTGRES_DB: sso_app
+          POSTGRES_USER: sso_app
+          POSTGRES_PASSWORD: sso_app_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sso_app -d sso_app"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_REDIS_URL: redis://127.0.0.1:6379
+      TEST_DATABASE_URL: postgres://sso_app:sso_app_ci@127.0.0.1:5432/sso_app
+      DATABASE_URL: postgres://sso_app:sso_app_ci@127.0.0.1:5432/sso_app
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
-
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
-
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
-        run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install pinned direct dependencies and record resolved graph
+        run: npm install --no-audit --no-fund
+      - name: Apply database schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/001_identity_security.sql
+      - name: Validate JavaScript syntax
+        run: npm run check
+      - name: Execute runtime and integration tests
+        id: tests
+        continue-on-error: true
+        run: npm run test:ci
+      - name: Write run provenance
+        if: always()
+        env:
+          TEST_RESULT: ${{ steps.tests.outcome }}
+        run: npm run evidence:metadata
+      - name: Upload JUnit and provenance evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: workos-sso-evidence-${{ github.run_id }}
+          path: |
+            artifacts/test-evidence/
+            package-lock.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Fail the job when runtime tests fail
+        if: steps.tests.outcome == 'failure'
+        run: exit 1

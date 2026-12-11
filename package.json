@@ -1,0 +1,22 @@
+{
+  "name": "workos-sso-runtime-acceptance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.11.0" },
+  "scripts": {
+    "start": "node src/server.js",
+    "check": "find src test scripts -name '*.js' -print0 | xargs -0 -n1 node --check",
+    "test": "node --test test/*.test.js",
+    "test:ci": "node --test --test-reporter=spec --test-reporter=junit --test-reporter-destination=artifacts/test-evidence/junit.xml test/*.test.js",
+    "evidence:metadata": "node scripts/write-evidence.js"
+  },
+  "dependencies": {
+    "@workos-inc/node": "12.4.1",
+    "express": "5.1.0",
+    "express-session": "1.18.2",
+    "pg": "8.16.3",
+    "redis": "4.7.0"
+  },
+  "devDependencies": { "supertest": "7.1.1" }
+}
