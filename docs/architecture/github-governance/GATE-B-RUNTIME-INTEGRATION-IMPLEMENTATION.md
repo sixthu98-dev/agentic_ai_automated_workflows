@@ -1,6 +1,6 @@
 # Gate B Runtime Integration — Implementation Record
 
-**Status:** Executable Gateway integration scaffold with deterministic adapter tests  
+**Status:** Executable Gateway integration scaffold; focused CI PASS (47 tests) with deterministic adapters  
 **PR:** #10 (Draft)  
 **Branch:** feat/gate1-runtime-acceptance-20261211  
 **Decision:** Gate B remains NOT PROVEN; production activation NOT AUTHORIZED.
@@ -62,7 +62,7 @@ No live GitHub API calls, production credentials, Enterprise settings or deploym
 | Gate | Status | Reason |
 |---|---|---|
 | A — Independent Specification Review | PENDING | No formal independent review submission |
-| B — Runtime Integration Tests | COMPONENT TESTS PENDING CI | Synthetic adapter integration only |
+| B — Runtime Integration Tests | PASS — 47 tests | Synthetic adapter integration only; exact-commit CI evidence available |
 | B — Production Runtime Enforcement | NOT PROVEN | B01–B10 production evidence incomplete |
 | C — Independent Runtime Acceptance | BLOCKED | Requires Gate A ACCEPT and fully proven Gate B |
 | Runtime Implementation Acceptance | NOT APPROVED | No independent runtime acceptance |
