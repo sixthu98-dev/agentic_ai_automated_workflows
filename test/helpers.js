@@ -72,6 +72,9 @@ export function createHarness(options = {}) {
   };
   const app = createApp({
     config, workosAdapter, transactionStore: stateStore, sessionStore, identityRepository, auditSink, now,
+    readinessCheck: async () => {
+      if (options.readinessError) throw options.readinessError;
+    },
     protectedResourceHandler: async ({ resource, operation }) => {
       calls.handler += 1;
       return { resource, operation, allowed: true };
