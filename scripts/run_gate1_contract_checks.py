@@ -4,11 +4,12 @@ import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[1]; OUT=ROOT/"artifacts/test-evidence/gate1"
 SUITES=[
- ("gate1-identity-validation","G1-M01","tests/gate1/test_identity_validation.py",["TC-G1-01","TC-G1-10","TC-G1-11","TC-G1-12"]),
- ("gate1-pat-access-restriction","G1-M02","tests/gate1/test_pat_access_restriction.py",[f"TC-G1-{n}" for n in range(31,43)]),
- ("gate1-pat-lifecycle-governance","G1-M03","tests/gate1/test_pat_lifecycle_governance.py",[f"TC-G1-{n}" for n in range(51,59)]),
- ("gate1-approval-governance","G1-M04","tests/gate1/test_approval_governance.py",[f"TC-G1-{n}" for n in range(43,51)]),
- ("gate1-credential-resource-scope","G1-C01","tests/gate1/test_credential_resource_scope.py",["TC-G1-06","TC-G1-07","TC-G1-14","TC-G1-15"]),
+ ("gate1-identity-validation","G1-M01","tests/gate1/test_identity_validation.py",["TC-G1-01","TC-G1-02","TC-G1-03","TC-G1-10","TC-G1-11","TC-G1-12"]),
+ ("gate1-pat-access-restriction","G1-M02","tests/gate1/test_pat_access_restriction.py",["TC-G1-04","TC-G1-05"]+[f"TC-G1-{n}" for n in range(31,43)]),
+ ("gate1-pat-lifecycle-governance","G1-M03","tests/gate1/test_pat_lifecycle_governance.py",[f"TC-G1-{n}" for n in [8,9,16,17,18,51,52,53,54,55,56,57,58]]),
+ ("gate1-approval-governance","G1-M04","tests/gate1/test_approval_governance.py",[f"TC-G1-{n}" for n in list(range(19,26))+list(range(43,51))]),
+ ("gate1-credential-resource-scope","G1-C01","tests/gate1/test_credential_resource_scope.py",["TC-G1-06","TC-G1-07","TC-G1-13","TC-G1-14","TC-G1-15"]),
+ ("gate1-execution-boundary","Cross-module","tests/gate1/test_governance_execution_boundary.py",[f"TC-G1-{n}" for n in range(26,31)]),
  ("gate1-evidence-contracts","CROSS_CUTTING","tests/gate1/test_evidence_contract_schemas.py",[f"TC-G1-{n}" for n in range(59,63)])]
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def counts(p):

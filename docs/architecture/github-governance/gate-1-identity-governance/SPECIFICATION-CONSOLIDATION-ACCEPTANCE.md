@@ -205,3 +205,9 @@ This is a specification and reference-contract acceptance baseline. The added CI
 - [ ] Tests use deterministic fake data and no live credentials.
 - [ ] Reference-contract PASS is not represented as production runtime acceptance.
 - [ ] Runtime Acceptance remains blocked until production Gate 1 integration and instrumented resolver/executor tests exist.
+
+### AC-21 — Executed row-level reference coverage
+- [ ] The CI evidence report records the Test IDs exercised by each module/control suite.
+- [ ] The reference-contract suite covers TC-G1-01 through TC-G1-62 using synthetic fixtures.
+- [ ] Any row not executed is explicitly NOT_RUN and cannot be represented as PASS.
+- [ ] These reference tests remain separate from production runtime integration acceptance.

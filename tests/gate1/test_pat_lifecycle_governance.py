@@ -19,3 +19,23 @@ def test_pat_type_lifecycle(kind,created,expiry,now,ent,ipl,expected):
 ids=["TC-G1-56","TC-G1-57","TC-G1-58","reject-PAT-source"])
 def test_app_token_expiry_adapter_is_not_pat_lifecycle(expiry,source,expected):
  assert app_expiry(expiry,"2026-12-11T00:00:00Z",source)==expected
+
+@pytest.mark.parametrize("kind,created,expiry,now,expected",[
+    ("FINE_GRAINED_PAT","2026-01-01T00:00:00Z",None,"2026-06-01T00:00:00Z",("DENY","G1_PAT_LIFECYCLE_EXPIRY_MISSING")),
+],ids=["TC-G1-08"])
+def test_fine_grained_pat_missing_expiry_fails_closed(kind,created,expiry,now,expected):
+    assert pat_lifecycle(kind,created,expiry,now)==expected
+
+@pytest.mark.parametrize("expiry,expected",[
+    ("2026-12-16T00:00:00Z",("WARN","G1_PAT_LIFECYCLE_NEAR_EXPIRY")),
+],ids=["TC-G1-09"])
+def test_pat_near_expiry_is_warning_not_permission(expiry,expected):
+    assert pat_lifecycle("FINE_GRAINED_PAT","2026-01-01T00:00:00Z",expiry,"2026-12-11T00:00:00Z")==expected
+
+@pytest.mark.parametrize("expiry,expected,audit",[
+    ("not-a-date",("DENY","G1_PAT_LIFECYCLE_EXPIRY_INVALID"),True),
+    ("2027-01-02T00:00:00Z",("ALLOW","G1_PAT_LIFECYCLE_EXPIRY_VALID"),True),
+    ("2027-01-02T00:00:00Z",("DENY","G1_PAT_LIFECYCLE_AUDIT_FAILED"),False),
+],ids=["TC-G1-16","TC-G1-17","TC-G1-18"])
+def test_pat_expiry_parser_and_mandatory_audit(expiry,expected,audit):
+    assert pat_lifecycle("FINE_GRAINED_PAT","2026-01-01T00:00:00Z",expiry,"2026-01-02T00:00:00Z",audit_persisted=audit)==expected
