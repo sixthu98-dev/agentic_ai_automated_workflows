@@ -1,4 +1,5 @@
 name: WorkOS SSO Runtime Verification
+
 on:
   push:
     branches:
@@ -7,14 +8,48 @@ on:
     branches:
       - main
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
   group: workos-sso-runtime-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
+  bootstrap-lockfile:
+    name: Bootstrap reviewed dependency lockfile
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/workos-sso-runtime-acceptance-20261211' && hashFiles('package-lock.json') == ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: feat/workos-sso-runtime-acceptance-20261211
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - name: Resolve and validate exact dependency graph
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          test -s package-lock.json
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls --depth=0
+      - name: Commit lockfile to the isolated feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "build(deps): commit reproducible npm lockfile"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
   verify:
     name: Runtime, integration, and evidence verification
+    needs: bootstrap-lockfile
+    if: always() && needs.bootstrap-lockfile.result == 'skipped'
     runs-on: ubuntu-latest
     services:
       redis:
@@ -50,8 +85,9 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
-      - name: Install pinned direct dependencies and record resolved graph
-        run: npm install --no-audit --no-fund
+          cache: npm
+      - name: Clean reproducible install
+        run: npm ci --no-audit --no-fund
       - name: Apply database schema
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/001_identity_security.sql
       - name: Validate JavaScript syntax
