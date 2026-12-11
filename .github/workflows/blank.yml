@@ -18,27 +18,41 @@ concurrency:
 
 jobs:
   bootstrap-lockfile:
-    name: Bootstrap reviewed dependency lockfile
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/workos-sso-runtime-acceptance-20261211' && hashFiles('package-lock.json') == ''
+    name: Bootstrap npm lockfile on the feature branch only
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/workos-sso-runtime-acceptance-20261211'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      created: ${{ steps.check.outputs.created }}
     steps:
-      - name: Checkout feature branch
+      - name: Checkout isolated feature branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: feat/workos-sso-runtime-acceptance-20261211
+      - name: Check whether the committed lockfile exists
+        id: check
+        shell: bash
+        run: |
+          if [ -s package-lock.json ]; then
+            echo "created=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Setup Node.js
+        if: steps.check.outputs.created == 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
-      - name: Resolve and validate exact dependency graph
+      - name: Generate lockfile, verify npm ci, and record top-level resolution
+        if: steps.check.outputs.created == 'true'
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           test -s package-lock.json
           npm ci --ignore-scripts --no-audit --no-fund
           npm ls --depth=0
-      - name: Commit lockfile to the isolated feature branch
+      - name: Commit generated lockfile to the isolated feature branch
+        if: steps.check.outputs.created == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -49,7 +63,7 @@ jobs:
   verify:
     name: Runtime, integration, and evidence verification
     needs: bootstrap-lockfile
-    if: always() && needs.bootstrap-lockfile.result == 'skipped'
+    if: always() && (needs.bootstrap-lockfile.result == 'skipped' || needs.bootstrap-lockfile.outputs.created == 'false')
     runs-on: ubuntu-latest
     services:
       redis:
