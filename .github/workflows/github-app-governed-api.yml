@@ -6,9 +6,16 @@ on:
       - feat/github-app-governed-api-20261211
     paths:
       - "src/github_app_governance.py"
+      - "scripts/**"
+      - "evidence/**"
+      - "docs/acceptance/**"
+      - "docs/operations/**"
+      - "tests/test_github_app_release_evidence.py"
       - "src/__init__.py"
       - "tests/test_github_app_governance.py"
+      - "tests/test_github_app_release_evidence.py"
       - "requirements-github-app.txt"
+      - "requirements-ci.txt"
       - "requirements-ci.txt"
       - ".github/workflows/github-app-governed-api.yml"
       - "docs/architecture/github-app-authentication-governed-api-execution.md"
@@ -47,7 +54,17 @@ jobs:
       - name: Prepare evidence directory
         run: mkdir -p artifacts/test-evidence
       - name: Run unit and negative tests with JUnit evidence
-        run: python -m pytest -q tests/test_github_app_governance.py --junitxml=artifacts/test-evidence/github-app-junit.xml
+        run: python -m pytest -q tests/test_github_app_governance.py tests/test_github_app_release_evidence.py --junitxml=artifacts/test-evidence/github-app-junit.xml
+      - name: Validate evidence manifest structure (not release approval)
+        run: python scripts/validate_github_app_release_evidence.py --mode structural
+      - name: Verify release gate rejects incomplete evidence
+        run: |
+          if python scripts/validate_github_app_release_evidence.py --mode release; then
+            echo "Unexpected release approval from an incomplete evidence manifest"
+            exit 1
+          else
+            echo "Expected fail-closed release-gate rejection confirmed"
+          fi
       - name: Upload commit-bound test evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
