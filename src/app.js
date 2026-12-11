@@ -8,6 +8,7 @@ import { createSsoRouter } from "./http/sso-router.js";
 export function createApp({
   config, workosAdapter, transactionStore, sessionStore, identityRepository, auditSink,
   now = () => Date.now(),
+  readinessCheck = async () => true,
   protectedResourceHandler = async ({ resource, operation }) => ({ resource, operation, allowed: true })
 }) {
   if (!config || !workosAdapter || !transactionStore || !sessionStore || !identityRepository || !auditSink) {
@@ -34,6 +35,14 @@ export function createApp({
     }
   }));
   app.get("/healthz", (_request, response) => response.status(200).json({ status: "alive" }));
+  app.get("/readyz", async (_request, response) => {
+    try {
+      await readinessCheck();
+      return response.status(200).json({ status: "ready" });
+    } catch {
+      return response.status(503).json({ status: "not_ready" });
+    }
+  });
   app.use(createSsoRouter({ config, orchestrator, authorizationService, protectedResourceHandler }));
   app.use((error, _request, response, _next) => {
     const status = Number.isInteger(error && error.statusCode) ? error.statusCode : 503;
