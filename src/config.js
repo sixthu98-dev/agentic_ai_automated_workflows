@@ -45,6 +45,19 @@ export function loadConfig(env = process.env) {
   if (!["lax", "strict", "none"].includes(cookieSameSite)) throw new Error("SESSION_COOKIE_SAME_SITE must be lax, strict, or none");
   if (cookieSameSite === "none" && !cookieSecure) throw new Error("SameSite=None requires Secure cookies");
   if (nodeEnv === "production" && !cookieSecure) throw new Error("Production requires SESSION_COOKIE_SECURE=true");
+  const workosRedirectUri = required(env, "WORKOS_REDIRECT_URI");
+  let redirectUrl;
+  try {
+    redirectUrl = new URL(workosRedirectUri);
+  } catch {
+    throw new Error("WORKOS_REDIRECT_URI must be a valid absolute URL");
+  }
+  if (!["http:", "https:"].includes(redirectUrl.protocol)) {
+    throw new Error("WORKOS_REDIRECT_URI must use HTTP or HTTPS");
+  }
+  if (nodeEnv === "production" && redirectUrl.protocol !== "https:") {
+    throw new Error("Production requires an HTTPS WorkOS callback URI");
+  }
   const stateTtlSeconds = positiveInteger(env, "SSO_STATE_TTL_SECONDS");
   if (stateTtlSeconds < 60 || stateTtlSeconds > 600) throw new Error("SSO_STATE_TTL_SECONDS must be between 60 and 600");
   return {
@@ -52,7 +65,7 @@ export function loadConfig(env = process.env) {
     port: Number(env.PORT || 3000),
     workosApiKey: required(env, "WORKOS_API_KEY"),
     workosClientId: required(env, "WORKOS_CLIENT_ID"),
-    workosRedirectUri: required(env, "WORKOS_REDIRECT_URI"),
+    workosRedirectUri,
     workosApiTimeoutMs: positiveInteger(env, "WORKOS_API_TIMEOUT_MS"),
     connections,
     organizationTenantMap,
