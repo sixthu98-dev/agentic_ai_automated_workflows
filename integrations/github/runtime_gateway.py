@@ -175,42 +175,6 @@ def canonical_request_digest(request: GitHubOperationRequest) -> str:
     return sha256(encoded.encode("utf-8")).hexdigest()
 
 
-class DefaultGitHubOperationPolicy:
-    """Minimal deterministic policy; enterprise policy is an injected verifier."""
-
-    def __init__(self, *, required_permissions: Mapping[str, frozenset[str]]) -> None:
-        self._required_permissions = dict(required_permissions)
-
-    def evaluate(self, *, request, identity, resource, approval) -> GovernanceDecision:
-        if not identity.verified or not identity.principal.strip():
-            return GovernanceDecision("DENY", "G1_IDENTITY_EVIDENCE_UNVERIFIED")
-        if not resource.verified:
-            return GovernanceDecision("DENY", "G1_RESOURCE_EVIDENCE_UNVERIFIED")
-        if (
-            resource.owner.casefold() != request.owner.casefold()
-            or resource.repository.casefold() != f"{request.owner}/{request.repository}".casefold()
-            or resource.repository_id != request.repository_id
-        ):
-            return GovernanceDecision("DENY", "G1_RESOURCE_SCOPE_MISMATCH")
-        required = self._required_permissions.get(request.operation_id)
-        if required is None:
-            return GovernanceDecision("DENY", "G1_OPERATION_NOT_REGISTERED")
-        if not required.issubset(resource.permissions):
-            return GovernanceDecision("DENY", "G1_PERMISSION_INSUFFICIENT")
-        if request.method.upper() not in {"GET", "HEAD"} and request.branch.casefold() == "main":
-            return GovernanceDecision("DENY", "G1_PROTECTED_BRANCH_WRITE_DENIED")
-        if approval.status in {"PENDING", "UNVERIFIED"}:
-            return GovernanceDecision("ESCALATE", "G1_IPL_APPROVAL_REQUIRED")
-        if approval.status in {"REJECTED", "EXPIRED"}:
-            return GovernanceDecision("DENY", "G1_IPL_APPROVAL_INVALID")
-        if approval.status == "APPROVED":
-            if not approval.approver_authorized or not approval.approval_id:
-                return GovernanceDecision("DENY", "G1_IPL_APPROVAL_AUTHORITY_DENIED")
-            if approval.request_digest != canonical_request_digest(request):
-                return GovernanceDecision("DENY", "G1_IPL_APPROVAL_BINDING_MISMATCH")
-        return GovernanceDecision("ALLOW", "G1_GOVERNANCE_DECISION_ALLOW")
-
-
 class StrictGitHubResponseValidator:
     """Validate response status and immutable repository identity before state."""
 
