@@ -34,6 +34,21 @@ CREATE TABLE IF NOT EXISTS security_audit_events (
     metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE TABLE IF NOT EXISTS pending_sso_identity_links (
+    provider TEXT NOT NULL,
+    organization_id TEXT NOT NULL,
+    external_profile_id TEXT NOT NULL,
+    expected_tenant_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    seen_count BIGINT NOT NULL DEFAULT 1,
+    PRIMARY KEY (provider, organization_id, external_profile_id),
+    CHECK (status IN ('PENDING', 'LINKED', 'REJECTED'))
+);
+CREATE INDEX IF NOT EXISTS pending_sso_identity_links_status_idx
+    ON pending_sso_identity_links (status, last_seen_at DESC);
+
 CREATE INDEX IF NOT EXISTS security_audit_events_created_at_idx ON security_audit_events (created_at DESC);
 CREATE INDEX IF NOT EXISTS security_audit_events_trace_id_idx ON security_audit_events (trace_id);
 COMMIT;
