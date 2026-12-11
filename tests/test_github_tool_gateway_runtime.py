@@ -192,7 +192,7 @@ def test_allow_runs_preflight_then_credentials_executor_validation_and_state():
 
 
 @pytest.mark.parametrize(
-    "identity,resource,request,approval,expected_reason",
+    "identity,resource,request_override,approval,expected_reason",
     [
         (FakeIdentity(valid=False), FakeResource(), None, FakeApproval(),
          "G1_IDENTITY_EVIDENCE_UNVERIFIED"),
@@ -209,12 +209,12 @@ def test_allow_runs_preflight_then_credentials_executor_validation_and_state():
     ],
 )
 def test_preflight_deny_or_escalate_never_resolves_credentials_or_executes(
-    identity, resource, request, approval, expected_reason
+    identity, resource, request_override, approval, expected_reason
 ):
     gateway, _, _, credentials, executor, _, state = make_gateway(
         identity=identity, resource=resource, approval=approval
     )
-    result = gateway.execute(request or make_request())
+    result = gateway.execute(request_override or make_request())
 
     assert result.outcome in {"DENY", "ESCALATE"}
     assert result.reason_code == expected_reason
