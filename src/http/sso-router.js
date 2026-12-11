@@ -37,11 +37,12 @@ export function createSsoRouter({ config, orchestrator, authorizationService, pr
   const router = Router();
   const requireAuth = requireAuthentication(config);
   router.get("/auth/sso/login/:providerKey", async (request, response) => {
+    // Persist the pre-authentication browser session before creating state or building a redirect.
+    request.session.loginFlowStartedAt = Date.now();
+    await new Promise((resolve, reject) => request.session.save((error) => error ? reject(error) : resolve()));
     const authorizationUrl = await orchestrator.beginLogin({
       providerKey: request.params.providerKey, sessionId: request.sessionID
     });
-    request.session.loginFlowStartedAt = Date.now();
-    await new Promise((resolve, reject) => request.session.save((error) => error ? reject(error) : resolve()));
     response.redirect(302, authorizationUrl);
   });
   router.get("/auth/sso/callback", async (request, response) => {
