@@ -14,16 +14,18 @@
 3. `ResourceVerifier` — repository owner/full name/immutable repository ID, permission set, evidence source and freshness.
 4. `ApprovalVerifier` — operation approval state and request binding.
 5. IPL `GitHubOperationPolicy` — identity, resource, permission, protected-branch and approval decision.
-6. Credential resolver — called only after IPL returns ALLOW and authorization audit is appended.
-7. GitHub executor — receives an opaque credential handle and canonical request.
-8. Response validator — status, repository identity and expected SHA checks.
-9. Audit sink and state repository — state advances only after response validation and completion audit.
+6. Stateful Orchestrator entrypoint — `orchestration/github_operation_orchestrator.py` exposes no direct executor and delegates only to the Gateway.
+7. Credential resolver — called only after IPL returns ALLOW and authorization audit is appended.
+8. GitHub executor — receives an opaque credential handle and canonical request.
+9. Response validator — status, repository identity and expected SHA checks.
+10. Audit sink and state repository — state advances only after response validation and completion audit.
 
 The Gateway has no permissive default adapters. Constructor configuration requires trusted issuer, audience and organization ID. Adapter failures return a generic fail-closed result; exception text is suppressed to avoid accidental secret disclosure.
 
 ## 2. Files
 
 - `integrations/github/runtime_gateway.py` — request/evidence contracts, dependency protocols, digest, response validator and Gateway coordinator.
+- `orchestration/github_operation_orchestrator.py` — state-version-aware orchestrator entrypoint with Gateway-only execution.
 - `ipl/github_operation_policy.py` — IPL-side deterministic GitHub operation policy; no credential or executor access.
 - `tests/test_github_tool_gateway_runtime.py` — integration tests for execution ordering, deny/escalate, scope/permission, approval binding, issuer/audience/organization/expiry, protected branch, response mismatch, audit failure and state persistence failure.
 - `.github/workflows/gate1-runtime-component-tests.yml` — includes the Gateway integration test suite in the focused CI lane.
