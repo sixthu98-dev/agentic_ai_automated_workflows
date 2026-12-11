@@ -41,7 +41,7 @@ def main():
  section_start=matrix.find("## 8. Canonical row-level traceability")
  section_end=matrix.find("## 9.",section_start)
  trace_section=matrix[section_start:section_end if section_end!=-1 else None]
- trace_rows=[line for line in trace_section.splitlines() if re.match(r"^\\|\\s*TC-G1-\\d{2}\\s*\\|",line)]
+ trace_rows=[line for line in trace_section.splitlines() if line.startswith("| TC-G1-")]
  seen={}
  codes=set()
  for line in trace_rows:
