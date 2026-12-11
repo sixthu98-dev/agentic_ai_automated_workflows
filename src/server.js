@@ -21,7 +21,13 @@ async function main() {
   const identityRepository = new PostgresIdentityRepository(pool);
   const auditSink = new PostgresAuditSink(pool);
   const workosAdapter = new WorkOSSsoAdapter(config);
-  const app = createApp({ config, workosAdapter, transactionStore, sessionStore, identityRepository, auditSink });
+  const app = createApp({
+    config, workosAdapter, transactionStore, sessionStore, identityRepository, auditSink,
+    readinessCheck: async () => {
+      await redisClient.ping();
+      await pool.query("SELECT 1");
+    }
+  });
   const server = createServer(app);
   server.listen(config.port, () => process.stdout.write("WorkOS SSO runtime listening on port " + config.port + "\n"));
   const shutdown = async () => {
