@@ -113,6 +113,7 @@ def validate_manifest(data: dict[str, Any], mode: str = "structural") -> None:
     if not isinstance(signoffs, list):
         raise EvidenceError("production signoffs must be a list")
     roles: set[str] = set()
+    identities: set[str] = set()
     for item in signoffs:
         if not isinstance(item, dict):
             raise EvidenceError("each signoff must be an object")
@@ -121,6 +122,12 @@ def validate_manifest(data: dict[str, Any], mode: str = "structural") -> None:
             raise EvidenceError(f"invalid or duplicate signoff role: {role}")
         for field in ("identity", "decision", "evidence_uri"):
             _nonempty(item.get(field), f"signoff.{field}")
+        identity = item["identity"].casefold()
+        if identity == data["implementation_author_login"].casefold():
+            raise EvidenceError("implementation author cannot self-approve production sign-off")
+        if identity in identities:
+            raise EvidenceError("production owner sign-offs must come from distinct identities")
+        identities.add(identity)
         if item.get("decision") != "APPROVED":
             raise EvidenceError(f"{role} signoff is not APPROVED")
         if item.get("release_id") != production.get("release_id"):
