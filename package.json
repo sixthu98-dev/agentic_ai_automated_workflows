@@ -8,7 +8,7 @@
     "start": "node src/server.js",
     "check": "find src test scripts -name '*.js' -print0 | xargs -0 -n1 node --check",
     "test": "node --test test/*.test.js",
-    "test:ci": "node --test --test-reporter=junit --test-reporter-destination=artifacts/test-evidence/junit.xml test/*.test.js",
+    "test:ci": "node -e \"require(\u0027node:fs\u0027).mkdirSync(\u0027artifacts/test-evidence\u0027,{recursive:true})\" && node --test --test-reporter=junit --test-reporter-destination=artifacts/test-evidence/junit.xml test/*.test.js",
     "evidence:metadata": "node scripts/write-evidence.js"
   },
   "dependencies": {
