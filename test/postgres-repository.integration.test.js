@@ -35,3 +35,38 @@ test("PostgreSQL persists tenant-scoped identity, permissions, and audit events"
     await pool.end();
   }
 });
+
+
+test("PostgreSQL records unknown external profiles as pending without auto-provisioning", { skip: !databaseUrl }, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 2 });
+  const suffix = randomUUID();
+  const tenantId = "tenant-pending-" + suffix;
+  const organizationId = "org-pending-" + suffix;
+  const profileId = "profile-pending-" + suffix;
+  const repository = new PostgresIdentityRepository(pool);
+  try {
+    await assert.rejects(
+      repository.resolveIdentity({ organizationId, tenantId, profileId }),
+      (error) => error && error.code === "IDENTITY_NOT_ALLOWED"
+    );
+    const pending = await pool.query(
+      "SELECT status, expected_tenant_id, seen_count FROM pending_sso_identity_links WHERE provider = $1 AND organization_id = $2 AND external_profile_id = $3",
+      ["workos-sso", organizationId, profileId]
+    );
+    assert.equal(pending.rowCount, 1);
+    assert.equal(pending.rows[0].status, "PENDING");
+    assert.equal(pending.rows[0].expected_tenant_id, tenantId);
+    assert.equal(Number(pending.rows[0].seen_count), 1);
+    const active = await pool.query(
+      "SELECT 1 FROM sso_identity_links WHERE provider = $1 AND organization_id = $2 AND external_profile_id = $3",
+      ["workos-sso", organizationId, profileId]
+    );
+    assert.equal(active.rowCount, 0);
+  } finally {
+    await pool.query(
+      "DELETE FROM pending_sso_identity_links WHERE provider = $1 AND organization_id = $2 AND external_profile_id = $3",
+      ["workos-sso", organizationId, profileId]
+    );
+    await pool.end();
+  }
+});
