@@ -8,7 +8,7 @@ import { createSsoRouter } from "./http/sso-router.js";
 export function createApp({
   config, workosAdapter, transactionStore, sessionStore, identityRepository, auditSink,
   now = () => Date.now(),
-  readinessCheck = async () => true,
+  readinessCheck = async () => { throw new Error("Readiness dependency checks are not configured"); },
   protectedResourceHandler = async ({ resource, operation }) => ({ resource, operation, allowed: true })
 }) {
   if (!config || !workosAdapter || !transactionStore || !sessionStore || !identityRepository || !auditSink) {
