@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "repository": "sixthu98-dev/agentic_ai_automated_workflows",
+  "pull_request": 12,
+  "implementation_branch": "feat/github-app-governed-api-20261211",
+  "implementation_author_login": "sixthu98-dev",
+  "candidate_commit_sha": null,
+  "independent_acceptance": {
+    "status": "NOT_RECORDED",
+    "reviewer_login": null,
+    "reviewer_role": null,
+    "reviewed_commit_sha": null,
+    "github_review_url": null,
+    "github_review_decision": null,
+    "reviewed_at": null,
+    "findings_resolved": false
+  },
+  "production_readiness": {
+    "status": "NOT_ESTABLISHED",
+    "release_id": null,
+    "target_environment": "production",
+    "evidence": [],
+    "signoffs": []
+  },
+  "required_production_controls": [
+    "PR-01",
+    "PR-02",
+    "PR-03",
+    "PR-04",
+    "PR-05",
+    "PR-06",
+    "PR-07",
+    "PR-08",
+    "PR-09",
+    "PR-10",
+    "PR-11",
+    "PR-12",
+    "PR-13",
+    "PR-14"
+  ]
+}
