@@ -52,7 +52,7 @@ class FakeResource:
     def __init__(self, *, valid=True, repository_id=REPOSITORY_ID, permissions=None):
         self.valid = valid
         self.repository_id = repository_id
-        self.permissions = permissions or frozenset({"contents:read"})
+        self.permissions = frozenset({"contents:read"}) if permissions is None else permissions
         self.calls = 0
 
     def verify(self, request, identity):
