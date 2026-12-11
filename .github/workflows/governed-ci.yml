@@ -1,13 +1,15 @@
 name: Governed Engineering Control Loop
 
 on:
+  # Run for every PR target, including stacked PRs whose base is another feature branch.
   pull_request:
-    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - "feat/**"
       - "fix/**"
       - "chore/**"
+      - "docs/**"
   workflow_dispatch:
 
 permissions:
@@ -47,6 +49,55 @@ jobs:
 
       - name: Run governed verification gates
         run: python scripts/run_workflow_db_ci.py
+
+      # A green test command is insufficient unless its evidence is complete and belongs to this exact commit.
+      - name: Enforce commit-bound governed evidence
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path("artifacts/test-evidence")
+          gate_path = root / "gate-results.json"
+          report_path = root / "verification-report.json"
+          if not gate_path.is_file() or not report_path.is_file():
+              raise SystemExit("FAIL: required governed evidence files are missing")
+          gates = json.loads(gate_path.read_text(encoding="utf-8"))
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          expected = os.environ["EXPECTED_SOURCE_SHA"]
+          if not expected or gates.get("source_sha") != expected:
+              raise SystemExit("FAIL: gate evidence source_sha does not match this workflow commit")
+          if gates.get("execution_status") != "COMPLETED":
+              raise SystemExit("FAIL: governed test execution is incomplete")
+          required = (
+              "protocol_message_contract", "eval_batch_slo",
+              "perplexity_provider_adapter", "linux_secret_service_github_governance",
+              "git_credential_helper", "node_smoke",
+          )
+          entries = gates.get("gates", {})
+          for name in required:
+              item = entries.get(name, {})
+              if item.get("status") != "PASS" or item.get("return_code") != 0:
+                  raise SystemExit(f"FAIL: required gate {name} is not PASS")
+          if report.get("status") != "PASS":
+              raise SystemExit("FAIL: verification-report status is not PASS")
+          expected_hash = hashlib.sha256(gate_path.read_bytes()).hexdigest()
+          if report.get("gate_results_sha256") != expected_hash:
+              raise SystemExit("FAIL: verification report is not bound to gate-results.json")
+          for name in (
+              "protocol-message-contract.xml", "eval-batch-slo.xml",
+              "perplexity-provider-adapter.xml", "linux-secret-service-github-governance.xml",
+              "git-credential-helper.xml", "node-client.xml", "pytest.xml",
+          ):
+              path = root / name
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"FAIL: missing or empty JUnit evidence: {name}")
+          print(f"PASS: governed evidence is complete and bound to {expected}")
+          PY
 
       - name: Upload governed verification evidence
         if: always()
