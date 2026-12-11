@@ -39,7 +39,7 @@ def pat_approval(kind, enterprise, organization, status, visibility="PRIVATE", o
     return "DENY","G1_GHE_APPROVAL_UNVERIFIED"
 
 def pat_lifecycle(kind, created, expiry, now, enterprise_max=None, ipl_max=None,
-                  expiry_required=True, warning_days=7, audit_persisted=True, expiry_required=False):
+                  expiry_required=False, warning_days=7, audit_persisted=True):
     c,n,e=_dt(created),_dt(now),_dt(expiry)
     if not c or not n or (expiry is not None and not e):
         return "DENY","G1_PAT_LIFECYCLE_EXPIRY_INVALID"
