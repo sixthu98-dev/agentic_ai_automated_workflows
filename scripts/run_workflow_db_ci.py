@@ -110,6 +110,8 @@ def main() -> int:
             "eval_batch_slo": {"status": "NOT_RUN"},
             "perplexity_provider_adapter": {"status": "NOT_RUN"},
             "node_smoke": {"status": "NOT_RUN"},
+            "linux_secret_service_github_governance": {"status": "NOT_RUN"},
+            "git_credential_helper": {"status": "NOT_RUN"},
         },
     }
     write_json(RESULTS_PATH, results)
@@ -117,6 +119,8 @@ def main() -> int:
     protocol_xml = EVIDENCE / "protocol-message-contract.xml"
     eval_xml = EVIDENCE / "eval-batch-slo.xml"
     provider_xml = EVIDENCE / "perplexity-provider-adapter.xml"
+    secret_service_xml = EVIDENCE / "linux-secret-service-github-governance.xml"
+    git_helper_xml = EVIDENCE / "git-credential-helper.xml"
     node_xml = "artifacts/test-evidence/node-client.xml"
     failures = 0
 
@@ -138,6 +142,18 @@ def main() -> int:
             "artifacts/test-evidence/perplexity-provider-adapter.xml",
             "tests/test_perplexity_provider_adapter.py",
             provider_xml,
+        ),
+        (
+            "linux_secret_service_github_governance",
+            "artifacts/test-evidence/linux-secret-service-github-governance.xml",
+            "tests/test_linux_secret_service_github_governance.py",
+            secret_service_xml,
+        ),
+        (
+            "git_credential_helper",
+            "artifacts/test-evidence/git-credential-helper.xml",
+            "tests/test_git_credential_helper.py",
+            git_helper_xml,
         ),
     ]
     for name, junit_path, test_path, output_path in gates:
@@ -167,7 +183,7 @@ def main() -> int:
 
     try:
         merge_junit_files(
-            [protocol_xml, eval_xml, provider_xml],
+            [protocol_xml, eval_xml, provider_xml, secret_service_xml, git_helper_xml],
             EVIDENCE / "pytest.xml",
         )
     except (OSError, ValueError, ET.ParseError) as exc:

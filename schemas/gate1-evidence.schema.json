@@ -1,0 +1,1188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gate1-evidence.schema.json",
+  "title": "Gate 1 Governance Evidence Contracts",
+  "$defs": {
+    "CredentialMetadata": {
+      "type": "object",
+      "required": [
+        "credential_id",
+        "credential_type",
+        "pat_subtype",
+        "owner",
+        "repository_scope",
+        "purpose",
+        "created_at",
+        "metadata_version"
+      ],
+      "properties": {
+        "credential_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "credential_type": {
+          "enum": [
+            "FINE_GRAINED_PAT",
+            "CLASSIC_PAT",
+            "GITHUB_APP_INSTALLATION_TOKEN"
+          ]
+        },
+        "pat_subtype": {
+          "oneOf": [
+            {
+              "enum": [
+                "FINE_GRAINED",
+                "CLASSIC"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repository_scope": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "repository_id",
+              "repository_full_name"
+            ],
+            "properties": {
+              "repository_id": {
+                "type": "string"
+              },
+              "repository_full_name": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "metadata_version": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "credential_type": {
+                "const": "FINE_GRAINED_PAT"
+              }
+            },
+            "required": [
+              "credential_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "pat_subtype": {
+                "const": "FINE_GRAINED"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "credential_type": {
+                "const": "CLASSIC_PAT"
+              }
+            },
+            "required": [
+              "credential_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "pat_subtype": {
+                "const": "CLASSIC"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "credential_type": {
+                "const": "GITHUB_APP_INSTALLATION_TOKEN"
+              }
+            },
+            "required": [
+              "credential_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "pat_subtype": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "CredentialEvidence": {
+      "type": "object",
+      "required": [
+        "evidence_id",
+        "credential_id",
+        "credential_type",
+        "pat_subtype",
+        "module_id",
+        "control_id",
+        "policy_domain",
+        "verification_status",
+        "principal_ref",
+        "owner",
+        "repository_scope",
+        "permissions",
+        "actor_authorized",
+        "created_at",
+        "expires_at",
+        "observed_at",
+        "evidence_source",
+        "verifier_id",
+        "policy_id",
+        "policy_version",
+        "reason_code",
+        "request_sha256",
+        "resource_ref",
+        "trace_id",
+        "source_ref"
+      ],
+      "properties": {
+        "evidence_id": {
+          "type": "string"
+        },
+        "credential_id": {
+          "type": "string"
+        },
+        "credential_type": {
+          "enum": [
+            "FINE_GRAINED_PAT",
+            "CLASSIC_PAT",
+            "GITHUB_APP_INSTALLATION_TOKEN"
+          ]
+        },
+        "pat_subtype": {
+          "oneOf": [
+            {
+              "enum": [
+                "FINE_GRAINED",
+                "CLASSIC"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "module_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "G1-M01",
+                "G1-M02",
+                "G1-M03",
+                "G1-M04"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "control_id": {
+          "oneOf": [
+            {
+              "const": "G1-C01"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy_domain": {
+          "type": "string",
+          "enum": [
+            "GITHUB_ENTERPRISE",
+            "IPL_INTERNAL",
+            "CROSS_CUTTING"
+          ]
+        },
+        "policy_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason_code": {
+          "type": "string",
+          "pattern": "^G1_[A-Z0-9_]+$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "principal_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resource_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verification_status": {
+          "enum": [
+            "VERIFIED",
+            "UNVERIFIED",
+            "REJECTED",
+            "EXPIRED",
+            "PENDING"
+          ]
+        },
+        "owner": {
+          "type": "string"
+        },
+        "repository_scope": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "repository_id",
+              "repository_full_name"
+            ],
+            "properties": {
+              "repository_id": {
+                "type": "string"
+              },
+              "repository_full_name": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "actor_authorized": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidence_source": {
+          "type": "string"
+        },
+        "verifier_id": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "properties": {
+                "module_id": {
+                  "enum": [
+                    "G1-M01",
+                    "G1-M02",
+                    "G1-M03",
+                    "G1-M04"
+                  ]
+                },
+                "control_id": {
+                  "const": null
+                }
+              }
+            },
+            {
+              "properties": {
+                "module_id": {
+                  "const": null
+                },
+                "control_id": {
+                  "const": "G1-C01"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "AuthorizationDecision": {
+      "type": "object",
+      "required": [
+        "decision_id",
+        "request_id",
+        "request_sha256",
+        "outcome",
+        "module_id",
+        "control_id",
+        "policy_domain",
+        "reason_code",
+        "policy_id",
+        "policy_version",
+        "principal_ref",
+        "resource_ref",
+        "evaluated_at",
+        "trace_id",
+        "source_ref",
+        "evidence_refs"
+      ],
+      "properties": {
+        "decision_id": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "ALLOW",
+            "DENY",
+            "MODIFY",
+            "ESCALATE",
+            "WARN",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "module_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "G1-M01",
+                "G1-M02",
+                "G1-M03",
+                "G1-M04"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "control_id": {
+          "oneOf": [
+            {
+              "const": "G1-C01"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy_domain": {
+          "type": "string",
+          "enum": [
+            "GITHUB_ENTERPRISE",
+            "IPL_INTERNAL",
+            "CROSS_CUTTING"
+          ]
+        },
+        "policy_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason_code": {
+          "type": "string",
+          "pattern": "^G1_[A-Z0-9_]+$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "principal_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resource_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evaluated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "properties": {
+                "module_id": {
+                  "enum": [
+                    "G1-M01",
+                    "G1-M02",
+                    "G1-M03",
+                    "G1-M04"
+                  ]
+                },
+                "control_id": {
+                  "const": null
+                }
+              }
+            },
+            {
+              "properties": {
+                "module_id": {
+                  "const": null
+                },
+                "control_id": {
+                  "const": "G1-C01"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "GitHubPatAccessPolicyEvidence": {
+      "type": "object",
+      "required": [
+        "evidence_id",
+        "credential_type",
+        "pat_subtype",
+        "module_id",
+        "control_id",
+        "policy_domain",
+        "enterprise_access_mode",
+        "organization_access_mode",
+        "resource_visibility",
+        "decision",
+        "reason_code",
+        "policy_id",
+        "policy_version",
+        "observed_at",
+        "request_sha256",
+        "principal_ref",
+        "resource_ref",
+        "trace_id",
+        "source_ref"
+      ],
+      "properties": {
+        "evidence_id": {
+          "type": "string"
+        },
+        "credential_type": {
+          "enum": [
+            "FINE_GRAINED_PAT",
+            "CLASSIC_PAT"
+          ]
+        },
+        "pat_subtype": {
+          "enum": [
+            "FINE_GRAINED",
+            "CLASSIC"
+          ]
+        },
+        "module_id": {
+          "const": "G1-M02"
+        },
+        "control_id": {
+          "type": "null"
+        },
+        "policy_domain": {
+          "const": "GITHUB_ENTERPRISE"
+        },
+        "enterprise_access_mode": {
+          "enum": [
+            "ALLOW_ORGS_CONFIGURE",
+            "RESTRICT",
+            "ALLOW",
+            "UNKNOWN"
+          ]
+        },
+        "organization_access_mode": {
+          "enum": [
+            "RESTRICT",
+            "ALLOW",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "resource_visibility": {
+          "enum": [
+            "PUBLIC",
+            "PRIVATE",
+            "UNKNOWN"
+          ]
+        },
+        "decision": {
+          "enum": [
+            "ALLOW",
+            "DENY",
+            "UNKNOWN"
+          ]
+        },
+        "reason_code": {
+          "type": "string",
+          "pattern": "^G1_[A-Z0-9_]+$"
+        },
+        "policy_id": {
+          "type": "string"
+        },
+        "policy_version": {
+          "type": "string"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "principal_ref": {
+          "type": "string"
+        },
+        "resource_ref": {
+          "type": "string"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "source_ref": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "credential_type": {
+                "const": "FINE_GRAINED_PAT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pat_subtype": {
+                "const": "FINE_GRAINED"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "credential_type": {
+                "const": "CLASSIC_PAT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pat_subtype": {
+                "const": "CLASSIC"
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "PatLifecycleEvidence": {
+      "type": "object",
+      "required": [
+        "evidence_id",
+        "credential_type",
+        "pat_subtype",
+        "module_id",
+        "control_id",
+        "policy_domain",
+        "created_at",
+        "expires_at",
+        "expiry_source",
+        "enterprise_max_lifetime_days",
+        "ipl_max_age_days",
+        "decision",
+        "reason_code",
+        "policy_id",
+        "policy_version",
+        "observed_at",
+        "request_sha256",
+        "principal_ref",
+        "resource_ref",
+        "trace_id",
+        "source_ref"
+      ],
+      "properties": {
+        "evidence_id": {
+          "type": "string"
+        },
+        "credential_type": {
+          "enum": [
+            "FINE_GRAINED_PAT",
+            "CLASSIC_PAT"
+          ]
+        },
+        "pat_subtype": {
+          "enum": [
+            "FINE_GRAINED",
+            "CLASSIC"
+          ]
+        },
+        "module_id": {
+          "const": "G1-M03"
+        },
+        "control_id": {
+          "type": "null"
+        },
+        "policy_domain": {
+          "enum": [
+            "GITHUB_ENTERPRISE",
+            "IPL_INTERNAL"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expiry_source": {
+          "enum": [
+            "GITHUB_PAT_EXPIRY_EVIDENCE",
+            "NO_EXPIRATION_REQUIREMENT"
+          ]
+        },
+        "enterprise_max_lifetime_days": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ipl_max_age_days": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "enum": [
+            "ALLOW",
+            "DENY",
+            "WARN"
+          ]
+        },
+        "reason_code": {
+          "type": "string",
+          "pattern": "^G1_[A-Z0-9_]+$"
+        },
+        "policy_id": {
+          "type": "string"
+        },
+        "policy_version": {
+          "type": "string"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "principal_ref": {
+          "type": "string"
+        },
+        "resource_ref": {
+          "type": "string"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "source_ref": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "credential_type": {
+                "const": "FINE_GRAINED_PAT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pat_subtype": {
+                "const": "FINE_GRAINED"
+              },
+              "expires_at": {
+                "type": "string"
+              },
+              "expiry_source": {
+                "const": "GITHUB_PAT_EXPIRY_EVIDENCE"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "credential_type": {
+                "const": "CLASSIC_PAT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pat_subtype": {
+                "const": "CLASSIC"
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "AppInstallationTokenLifecycleEvidence": {
+      "type": "object",
+      "required": [
+        "evidence_id",
+        "credential_type",
+        "module_id",
+        "control_id",
+        "policy_domain",
+        "installation_id",
+        "expires_at",
+        "expiry_source",
+        "decision",
+        "reason_code",
+        "policy_id",
+        "policy_version",
+        "observed_at",
+        "request_sha256",
+        "principal_ref",
+        "resource_ref",
+        "trace_id",
+        "source_ref"
+      ],
+      "properties": {
+        "evidence_id": {
+          "type": "string"
+        },
+        "credential_type": {
+          "const": "GITHUB_APP_INSTALLATION_TOKEN"
+        },
+        "module_id": {
+          "type": "null"
+        },
+        "control_id": {
+          "const": "G1-C01"
+        },
+        "policy_domain": {
+          "const": "CROSS_CUTTING"
+        },
+        "installation_id": {
+          "type": "string"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiry_source": {
+          "const": "APP_TOKEN_CREATE_RESPONSE"
+        },
+        "decision": {
+          "enum": [
+            "ALLOW",
+            "DENY"
+          ]
+        },
+        "reason_code": {
+          "type": "string",
+          "pattern": "^G1_[A-Z0-9_]+$"
+        },
+        "policy_id": {
+          "type": "string"
+        },
+        "policy_version": {
+          "type": "string"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "principal_ref": {
+          "type": "string"
+        },
+        "resource_ref": {
+          "type": "string"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "source_ref": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "GitHubPatApprovalEvidence": {
+      "type": "object",
+      "required": [
+        "approval_evidence_id",
+        "credential_type",
+        "pat_subtype",
+        "module_id",
+        "control_id",
+        "policy_domain",
+        "enterprise_approval_mode",
+        "organization_approval_mode",
+        "approval_status",
+        "resource_visibility",
+        "requester_ref",
+        "approver_ref",
+        "policy_id",
+        "policy_version",
+        "reason_code",
+        "request_sha256",
+        "issued_at",
+        "expires_at",
+        "trace_id",
+        "source_ref"
+      ],
+      "properties": {
+        "approval_evidence_id": {
+          "type": "string"
+        },
+        "credential_type": {
+          "enum": [
+            "FINE_GRAINED_PAT",
+            "CLASSIC_PAT"
+          ]
+        },
+        "pat_subtype": {
+          "enum": [
+            "FINE_GRAINED",
+            "CLASSIC"
+          ]
+        },
+        "module_id": {
+          "const": "G1-M04"
+        },
+        "control_id": {
+          "type": "null"
+        },
+        "policy_domain": {
+          "const": "GITHUB_ENTERPRISE"
+        },
+        "enterprise_approval_mode": {
+          "enum": [
+            "ALLOW_ORGS_TO_CONFIGURE",
+            "REQUIRE_APPROVAL",
+            "DISABLE_APPROVAL",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "organization_approval_mode": {
+          "enum": [
+            "REQUIRE_ADMIN_APPROVAL",
+            "DO_NOT_REQUIRE_APPROVAL",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "approval_status": {
+          "enum": [
+            "APPROVED",
+            "PENDING",
+            "REJECTED",
+            "EXPIRED",
+            "REVOKED",
+            "NOT_REQUIRED",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "resource_visibility": {
+          "enum": [
+            "PUBLIC",
+            "PRIVATE",
+            "UNKNOWN"
+          ]
+        },
+        "requester_ref": {
+          "type": "string"
+        },
+        "approver_ref": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy_id": {
+          "type": "string"
+        },
+        "policy_version": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string",
+          "pattern": "^G1_[A-Z0-9_]+$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "source_ref": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "credential_type": {
+                "const": "CLASSIC_PAT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pat_subtype": {
+                "const": "CLASSIC"
+              },
+              "approval_status": {
+                "const": "NOT_APPLICABLE"
+              },
+              "enterprise_approval_mode": {
+                "const": "NOT_APPLICABLE"
+              },
+              "organization_approval_mode": {
+                "const": "NOT_APPLICABLE"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "credential_type": {
+                "const": "FINE_GRAINED_PAT"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pat_subtype": {
+                "const": "FINE_GRAINED"
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "IplOperationApprovalEvidence": {
+      "type": "object",
+      "required": [
+        "approval_evidence_id",
+        "module_id",
+        "control_id",
+        "policy_domain",
+        "approval_status",
+        "requester_ref",
+        "approver_ref",
+        "operation_id",
+        "resource_ref",
+        "request_sha256",
+        "policy_id",
+        "policy_version",
+        "reason_code",
+        "approval_id",
+        "replay_nonce",
+        "issued_at",
+        "expires_at",
+        "trace_id",
+        "source_ref"
+      ],
+      "properties": {
+        "approval_evidence_id": {
+          "type": "string"
+        },
+        "module_id": {
+          "const": "G1-M04"
+        },
+        "control_id": {
+          "type": "null"
+        },
+        "policy_domain": {
+          "const": "IPL_INTERNAL"
+        },
+        "approval_status": {
+          "enum": [
+            "APPROVED",
+            "PENDING",
+            "REJECTED",
+            "EXPIRED",
+            "REVOKED"
+          ]
+        },
+        "requester_ref": {
+          "type": "string"
+        },
+        "approver_ref": {
+          "type": "string"
+        },
+        "operation_id": {
+          "type": "string"
+        },
+        "resource_ref": {
+          "type": "string"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "policy_id": {
+          "type": "string"
+        },
+        "policy_version": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string",
+          "pattern": "^G1_[A-Z0-9_]+$"
+        },
+        "approval_id": {
+          "type": "string"
+        },
+        "replay_nonce": {
+          "type": "string"
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "source_ref": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
