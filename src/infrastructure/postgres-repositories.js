@@ -7,6 +7,14 @@ export class PostgresIdentityRepository {
       "SELECT local_user_id, tenant_id FROM sso_identity_links WHERE provider = $1 AND organization_id = $2 AND external_profile_id = $3 AND active = TRUE",
       ["workos-sso", organizationId, profileId]
     );
+    if (result.rows.length === 0) {
+      // Record the unlinked external identifier for controlled admin review; do not provision an account.
+      await this.pool.query(
+        "INSERT INTO pending_sso_identity_links (provider, organization_id, external_profile_id, expected_tenant_id) VALUES ($1,$2,$3,$4) ON CONFLICT (provider, organization_id, external_profile_id) DO UPDATE SET last_seen_at = NOW(), seen_count = pending_sso_identity_links.seen_count + 1",
+        ["workos-sso", organizationId, profileId, tenantId]
+      );
+      throw new InvalidIdentityError();
+    }
     if (result.rows.length !== 1 || result.rows[0].tenant_id !== tenantId) throw new InvalidIdentityError();
     return { userId: result.rows[0].local_user_id, tenantId: result.rows[0].tenant_id };
   }
