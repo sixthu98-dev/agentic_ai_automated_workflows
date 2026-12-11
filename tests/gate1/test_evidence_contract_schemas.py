@@ -1,11 +1,11 @@
 import json
 from pathlib import Path
 import pytest
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 
 SCHEMA=json.loads((Path(__file__).resolve().parents[2]/"schemas/gate1-evidence.schema.json").read_text())
 Draft202012Validator.check_schema(SCHEMA)
-def valid(name,value): Draft202012Validator(SCHEMA["$defs"][name]).validate(value)
+def valid(name,value): Draft202012Validator(SCHEMA["$defs"][name],format_checker=FormatChecker()).validate(value)
 def base(module="G1-M02",control=None,domain="GITHUB_ENTERPRISE",reason="G1_GHE_CREDENTIAL_VALID"):
  return {"module_id":module,"control_id":control,"policy_domain":domain,"policy_id":"policy-1","policy_version":"1.1.0","reason_code":reason,"request_sha256":"a"*64,"principal_ref":"principal-1","resource_ref":"repo:1","trace_id":"trace-1","source_ref":"source-1"}
 

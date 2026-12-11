@@ -27,7 +27,7 @@ def main():
   proc=subprocess.run(command,cwd=ROOT,text=True,capture_output=True)
   c=counts(junit) if junit.is_file() else {"tests":0,"failures":0,"errors":1,"skipped":0}
   ok=proc.returncode==0 and c["tests"]>0 and not c["failures"] and not c["errors"]
-  item={"suite":name,"module_or_control_id":module,"test_path":path,"return_code":proc.returncode,**c,"status":"PASS" if ok else "FAIL","junit_path":str(junit.relative_to(OUT)),"junit_sha256":digest(junit) if junit.exists() else None}
+  item={"suite":name,"module_or_control_id":module,"test_path":path,"return_code":proc.returncode,"covered_test_ids":covered_test_ids,**c,"status":"PASS" if ok else "FAIL","junit_path":str(junit.relative_to(OUT)),"junit_sha256":digest(junit) if junit.exists() else None}
   (folder/"verification-report.json").write_text(json.dumps({**common,**item},indent=2,sort_keys=True)+"\n")
   results.append(item); print(proc.stdout); print(proc.stderr,file=sys.stderr) if proc.stderr else None
  docs=OUT/"documentation-validation.json"

@@ -5,13 +5,13 @@
 - **Status:** Proposed — Draft PR acceptance baseline
 - **Parent:** CANONICAL-MODULE-MAP.md
 - **Scope:** Cross-document consistency and implementation-readiness criteria for Gate 1
-- **Change class:** Documentation/specification only; no runtime implementation
+- **Change class:** Specification, JSON Schema, and CI reference-contract validation; no production runtime implementation
 
 ## 1. Acceptance objective
 
 Consolidate Gate 1 into one canonical architecture contract so that Module IDs, Control IDs, Requirement IDs, Test IDs, Reason Codes, Policy Domains, CI Jobs, and Evidence Artifacts are deterministic and traceable.
 
-This PR is accepted only as a documentation consolidation when the document checks below pass. It does not grant runtime implementation acceptance, merge authorization, GitHub Enterprise policy changes, credential creation, live API writes, or production activation.
+This PR is accepted only as a specification and reference-contract consolidation when the document, schema, and reference checks below pass. It does not grant runtime implementation acceptance, merge authorization, GitHub Enterprise policy changes, credential creation, live API writes, or production activation.
 
 ## 2. Canonical identifiers
 
@@ -119,8 +119,8 @@ Proposed evidence layout:
 - [ ] Release Gate document no longer refers to superseded PR #8 state as a pending PR.
 
 ### AC-13 — Scope and authorization remain bounded
-- [ ] The PR changes specifications/documentation only.
-- [ ] No runtime code, secrets, live GitHub settings, Enterprise provisioning, or production credentials are changed.
+- [ ] The PR changes specifications, evidence schemas, reference tests, and CI validation only; it introduces no production Gate 1 runtime component.
+- [ ] No production runtime behavior, secrets, live GitHub settings, Enterprise provisioning, or production credentials are changed.
 - [ ] main is untouched; PR remains stacked on the PR #6 feature branch.
 - [ ] Specification acceptance, runtime implementation acceptance, merge authorization, and production activation remain separate decisions.
 
@@ -160,7 +160,7 @@ UNKNOWN, NOT_RUN, and BLOCKED are never equivalent to PASS.
 
 ## 7. Current status
 
-This is a specification-only acceptance baseline. The existing CI runs associated with the earlier documentation integration did not execute these dedicated Gate 1 test modules. No Gate 1 runtime test pass, live GitHub Enterprise policy verification, or runtime implementation acceptance is claimed.
+This is a specification and reference-contract acceptance baseline. The added CI suites validate policy reference tables and evidence schemas; they do not prove production Gate 1 runtime behavior or live GitHub Enterprise policy. Runtime Implementation Acceptance remains a separate blocked decision.
 ## 8. Version 1.1.0 correction acceptance criteria
 
 ### AC-14 — Enterprise PAT access policy
