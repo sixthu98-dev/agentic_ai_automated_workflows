@@ -17,8 +17,10 @@ class ReleaseEvidenceTests(unittest.TestCase):
         validate_manifest(self.template, "structural")
 
     def test_release_gate_rejects_missing_independent_acceptance(self):
+        candidate = copy.deepcopy(self.template)
+        candidate["candidate_commit_sha"] = "a" * 40
         with self.assertRaisesRegex(EvidenceError, "not ACCEPTED"):
-            validate_manifest(self.template, "release")
+            validate_manifest(candidate, "release")
 
     def test_release_gate_rejects_self_approval(self):
         candidate = copy.deepcopy(self.template)
