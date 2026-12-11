@@ -1,5 +1,5 @@
 import pytest
-from policy_reference import pat_approval
+from tests.gate1.policy_reference import pat_approval
 
 CASES=[
 ("FINE_GRAINED_PAT","REQUIRE_APPROVAL","REQUIRE_ADMIN_APPROVAL","PENDING","PRIVATE",False,True,("DENY","G1_GHE_APPROVAL_PENDING"),"TC-G1-43"),

@@ -1,5 +1,5 @@
 import pytest
-from policy_reference import resource_scope
+from tests.gate1.policy_reference import resource_scope
 
 @pytest.mark.parametrize("cred,principal,evidence,target,op,grants,expected",[
 ("p1","p1","r1","r1","contents:read",["contents:read"],("ALLOW","G1_RESOURCE_SCOPE_VALID")),

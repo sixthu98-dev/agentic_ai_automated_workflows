@@ -1,5 +1,5 @@
 import pytest
-from policy_reference import pat_access
+from tests.gate1.policy_reference import pat_access
 
 CASES=[
 ("FINE_GRAINED_PAT","RESTRICT","ALLOW","PRIVATE",True,("DENY","G1_GHE_PAT_ACCESS_RESTRICTED"),"TC-G1-31"),

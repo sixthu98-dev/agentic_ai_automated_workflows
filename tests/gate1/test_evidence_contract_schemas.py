@@ -35,6 +35,22 @@ def test_gitHub_enterprise_and_ipl_approval_evidence_cannot_be_interchanged():
  valid("IplOperationApprovalEvidence",ipl)
  with pytest.raises(Exception): valid("IplOperationApprovalEvidence",{**ipl,"policy_domain":"GITHUB_ENTERPRISE"})
 
+
+def test_pat_lifecycle_schema_distinguishes_subtypes_and_policy_maximum():
+ value={
+  "evidence_id":"pat-life-1","credential_type":"FINE_GRAINED_PAT","pat_subtype":"FINE_GRAINED",
+  "module_id":"G1-M03","control_id":None,"policy_domain":"GITHUB_ENTERPRISE",
+  "created_at":"2026-01-01T00:00:00Z","expires_at":"2027-01-02T00:00:00Z",
+  "expiry_source":"GITHUB_PAT_EXPIRY_EVIDENCE","enterprise_max_lifetime_days":366,
+  "ipl_max_age_days":None,"decision":"ALLOW","reason_code":"G1_PAT_LIFECYCLE_EXPIRY_VALID",
+  "policy_id":"ghe-pat-lifecycle","policy_version":"1.1.0","observed_at":"2026-06-01T00:00:00Z",
+  "request_sha256":"f"*64,"principal_ref":"p1","resource_ref":"repo:1",
+  "trace_id":"trace-1","source_ref":"github-pat-expiry-evidence"
+ }
+ valid("PatLifecycleEvidence",value)
+ with pytest.raises(Exception):
+  valid("PatLifecycleEvidence",{**value,"credential_type":"GITHUB_APP_INSTALLATION_TOKEN","pat_subtype":None})
+ 
 def test_pat_access_policy_and_app_lifecycle_are_type_specific():
  access={"evidence_id":"e1","credential_type":"FINE_GRAINED_PAT","pat_subtype":"FINE_GRAINED","module_id":"G1-M02","control_id":None,"policy_domain":"GITHUB_ENTERPRISE","enterprise_access_mode":"ALLOW_ORGS_CONFIGURE","organization_access_mode":"RESTRICT","resource_visibility":"PRIVATE","decision":"DENY","reason_code":"G1_GHE_PAT_ORG_POLICY_RESTRICTED","policy_id":"ghe","policy_version":"1.1.0","observed_at":"2026-06-01T00:00:00Z","request_sha256":"d"*64,"principal_ref":"p1","resource_ref":"repo:1","trace_id":"trace-1","source_ref":"snapshot"}
  valid("GitHubPatAccessPolicyEvidence",access)

@@ -1,5 +1,5 @@
 import pytest
-from policy_reference import identity
+from tests.gate1.policy_reference import identity
 
 @pytest.mark.parametrize("ctx,gh,principal,caller,expected",[
  (True,True,"actor-1",None,("ALLOW","G1_IDENTITY_VERIFIED")),

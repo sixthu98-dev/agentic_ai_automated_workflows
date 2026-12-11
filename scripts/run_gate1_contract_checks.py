@@ -4,12 +4,12 @@ import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[1]; OUT=ROOT/"artifacts/test-evidence/gate1"
 SUITES=[
- ("gate1-identity-validation","G1-M01","tests/gate1/test_identity_validation.py"),
- ("gate1-pat-access-restriction","G1-M02","tests/gate1/test_pat_access_restriction.py"),
- ("gate1-pat-lifecycle-governance","G1-M03","tests/gate1/test_pat_lifecycle_governance.py"),
- ("gate1-approval-governance","G1-M04","tests/gate1/test_approval_governance.py"),
- ("gate1-credential-resource-scope","G1-C01","tests/gate1/test_credential_resource_scope.py"),
- ("gate1-evidence-contracts","CROSS_CUTTING","tests/gate1/test_evidence_contract_schemas.py")]
+ ("gate1-identity-validation","G1-M01","tests/gate1/test_identity_validation.py",["TC-G1-01","TC-G1-10","TC-G1-11","TC-G1-12"]),
+ ("gate1-pat-access-restriction","G1-M02","tests/gate1/test_pat_access_restriction.py",[f"TC-G1-{n}" for n in range(31,43)]),
+ ("gate1-pat-lifecycle-governance","G1-M03","tests/gate1/test_pat_lifecycle_governance.py",[f"TC-G1-{n}" for n in range(51,59)]),
+ ("gate1-approval-governance","G1-M04","tests/gate1/test_approval_governance.py",[f"TC-G1-{n}" for n in range(43,51)]),
+ ("gate1-credential-resource-scope","G1-C01","tests/gate1/test_credential_resource_scope.py",["TC-G1-06","TC-G1-07","TC-G1-14","TC-G1-15"]),
+ ("gate1-evidence-contracts","CROSS_CUTTING","tests/gate1/test_evidence_contract_schemas.py",[f"TC-G1-{n}" for n in range(59,63)])]
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def counts(p):
  root=ET.parse(p).getroot(); suites=[root] if root.tag=="testsuite" else list(root.iter("testsuite"))
@@ -21,7 +21,7 @@ def main():
  run_id=os.getenv("GITHUB_RUN_ID","local"); attempt=os.getenv("GITHUB_RUN_ATTEMPT","local")
  common={"source_sha":source,"pr_head_sha":os.getenv("PR_HEAD_SHA",source),"repository":os.getenv("GITHUB_REPOSITORY","local"),"repository_id":os.getenv("GITHUB_REPOSITORY_ID","unknown"),"run_id":run_id,"run_attempt":attempt,"workflow":os.getenv("GITHUB_WORKFLOW","local"),"policy_version":"1.1.0"}
  results=[]
- for name,module,path in SUITES:
+ for name,module,path,covered_test_ids in SUITES:
   folder=OUT/name; folder.mkdir(parents=True,exist_ok=True); junit=folder/"junit.xml"
   command=[sys.executable,"-m","pytest","-q",path,f"--junitxml={junit}"]
   proc=subprocess.run(command,cwd=ROOT,text=True,capture_output=True)

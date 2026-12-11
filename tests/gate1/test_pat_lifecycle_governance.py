@@ -1,5 +1,5 @@
 import pytest
-from policy_reference import pat_lifecycle,app_expiry
+from tests.gate1.policy_reference import pat_lifecycle,app_expiry
 
 @pytest.mark.parametrize("kind,created,expiry,now,ent,ipl,expected",[
 ("FINE_GRAINED_PAT","2026-01-01T00:00:00Z","2027-01-02T00:00:00Z","2026-01-02T00:00:00Z",None,None,("ALLOW","G1_PAT_LIFECYCLE_EXPIRY_VALID")),
