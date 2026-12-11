@@ -12,8 +12,14 @@ test("COMPAT-002 selected WorkOS SDK exposes standalone SSO APIs", () => {
   assert.equal(typeof client.sso.getAuthorizationUrl, "function");
   assert.equal(typeof client.sso.getProfileAndToken, "function");
 });
-test("COMPAT-003 committed lockfile remains an explicit acceptance blocker", { skip: true }, async () => {
-  await readFile(new URL("../package-lock.json", import.meta.url), "utf8");
+test("COMPAT-003 committed npm lockfile matches the exact package manifest", async () => {
+  const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const lock = JSON.parse(await readFile(new URL("../package-lock.json", import.meta.url), "utf8"));
+  assert.equal(lock.lockfileVersion, 3);
+  assert.deepEqual(lock.packages[""].dependencies, manifest.dependencies);
+  assert.deepEqual(lock.packages[""].devDependencies, manifest.devDependencies);
+  assert.equal(lock.packages["node_modules/@workos-inc/node"].version, manifest.dependencies["@workos-inc/node"]);
+  assert.equal(lock.packages["node_modules/playwright"].version, manifest.devDependencies.playwright);
 });
 test("SEC-CONFIG-001 rejects incomplete organization-to-tenant mappings", async () => {
   const { loadConfig } = await import("../src/config.js");
