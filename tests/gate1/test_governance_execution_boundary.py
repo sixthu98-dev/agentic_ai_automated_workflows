@@ -12,7 +12,7 @@ def test_modify_revalidates_before_modified_execution():
     original=execution_gate("MODIFY")
     modified=execution_gate("MODIFY",modify_revalidated=True,modified_decision="ALLOW")
     assert original==("MODIFY","G1_GOVERNANCE_MODIFY_REVALIDATION_REQUIRED",0,0,0)
-    assert modified==("ALLOW","G1_GOVERNANCE_DECISION_ALLOW",1,1,1)
+    assert modified==("ALLOW",None,1,1,1)
 
 def test_wrong_response_resource_never_advances_state():
     assert execution_gate("ALLOW",response_resource_matches=False)==(

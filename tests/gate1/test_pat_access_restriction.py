@@ -20,8 +20,8 @@ def test_enterprise_pat_access_states(kind,ent,org,vis,verified,expected,test_id
 
 from tests.gate1.policy_reference import pat_permission
 
-def test_github_enterprise_pat_restriction_denies_private_resource(TC_G1_04_expected=("DENY","G1_GHE_PAT_ACCESS_RESTRICTED")):
-    assert pat_access("FINE_GRAINED_PAT","RESTRICT","ALLOW","PRIVATE",True)==TC_G1_04_expected
+def test_github_enterprise_pat_restriction_denies_private_resource():
+    assert pat_access("FINE_GRAINED_PAT","RESTRICT","ALLOW","PRIVATE",True)==("DENY","G1_GHE_PAT_ACCESS_RESTRICTED")
 
-def test_ipl_pat_permission_excess_is_a_separate_internal_policy(TC_G1_05_expected=("DENY","G1_IPL_PAT_PERMISSION_EXCESS")):
-    assert pat_permission("FINE_GRAINED_PAT",["contents:read"],["contents:write"])==TC_G1_05_expected
+def test_ipl_pat_permission_excess_is_a_separate_internal_policy():
+    assert pat_permission("FINE_GRAINED_PAT",["contents:read"],["contents:write"])==("DENY","G1_IPL_PAT_PERMISSION_EXCESS")

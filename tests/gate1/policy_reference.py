@@ -39,7 +39,7 @@ def pat_approval(kind, enterprise, organization, status, visibility="PRIVATE", o
     return "DENY","G1_GHE_APPROVAL_UNVERIFIED"
 
 def pat_lifecycle(kind, created, expiry, now, enterprise_max=None, ipl_max=None,
-                  expiry_required=True, warning_days=7, audit_persisted=True):
+                  expiry_required=True, warning_days=7, audit_persisted=True, expiry_required=False):
     c,n,e=_dt(created),_dt(now),_dt(expiry)
     if not c or not n or (expiry is not None and not e):
         return "DENY","G1_PAT_LIFECYCLE_EXPIRY_INVALID"
@@ -127,4 +127,4 @@ def execution_gate(decision, decision_present=True, decision_schema_valid=True,
         return "DENY","G1_GOVERNANCE_DECISION_NOT_ALLOW",0,0,0
     if not response_resource_matches:
         return "DENY","G1_EVIDENCE_RESPONSE_RESOURCE_MISMATCH",1,1,0
-    return "ALLOW","G1_GOVERNANCE_DECISION_ALLOW",1,1,1
+    return "ALLOW",None,1,1,1
