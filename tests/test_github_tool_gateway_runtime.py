@@ -5,8 +5,6 @@ credential material are used.
 """
 from __future__ import annotations
 
-from dataclasses import replace
-
 import pytest
 
 from ipl.github_operation_policy import GitHubOperationPolicy
@@ -28,8 +26,8 @@ REPOSITORY_ID = 1472236129
 
 
 class FakeIdentity:
-    def __init__(self, *, valid=True, issuer=self.issuer,
-                 audience=self.audience, organization_id=self.organization_id,
+    def __init__(self, *, valid=True, issuer="https://issuer.example.test",
+                 audience="github-governance-gateway", organization_id=10001,
                  expires_at=1_900_000_000):
         self.valid = valid
         self.issuer = issuer
@@ -42,14 +40,13 @@ class FakeIdentity:
         self.calls += 1
         return VerifiedWorkloadIdentity(
             principal=request.actor_identity_ref if self.valid else "different-principal",
-            issuer="https://issuer.example.test",
+            issuer=self.issuer,
             subject="system:ci:runtime-test",
-            audience="github-governance-gateway",
+            audience=self.audience,
             expires_at_epoch=self.expires_at,
-            organization_id=10001,
+            organization_id=self.organization_id,
             verified=self.valid,
         )
-
 
 class FakeResource:
     def __init__(self, *, valid=True, repository_id=REPOSITORY_ID, permissions=None):
