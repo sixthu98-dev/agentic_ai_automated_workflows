@@ -128,7 +128,7 @@ test("SSO-017 fails closed when the session store is unavailable", async () => {
   };
   const h = createHarness({ sessionStore: brokenStore });
   const response = await h.createAgent().get("/auth/sso/login/primary");
-  assert.equal(response.status, 503); assert.equal(h.calls.authorization, 1);
+  assert.equal(response.status, 503); assert.equal(h.calls.authorization, 0);
 });
 test("SSO-019 rejects malformed WorkOS profiles before local identity resolution", async () => {
   const variants = [
