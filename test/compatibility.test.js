@@ -35,6 +35,23 @@ test("SEC-CONFIG-001 rejects incomplete organization-to-tenant mappings", async 
   };
   assert.throws(() => loadConfig(env), /trusted local tenant/);
 });
+
+test("SEC-CONFIG-002 rejects insecure HTTP callback URIs in production", async () => {
+  const { loadConfig } = await import("../src/config.js");
+  const env = {
+    NODE_ENV: "production", SESSION_SECRET: "production-session-secret-long-enough-000000",
+    SSO_CONNECTIONS_JSON: '[{"key":"primary","connectionId":"conn_fixture","organizationId":"org_fixture"}]',
+    SSO_ORGANIZATION_TENANT_MAP: '{"org_fixture":"tenant_fixture"}',
+    SESSION_COOKIE_SECURE: "true", SESSION_COOKIE_SAME_SITE: "lax",
+    SSO_STATE_TTL_SECONDS: "300", SESSION_IDLE_TIMEOUT_SECONDS: "1800",
+    SESSION_ABSOLUTE_TIMEOUT_SECONDS: "28800", TRUST_PROXY: "true",
+    WORKOS_API_KEY: "sk_fixture_not_real", WORKOS_CLIENT_ID: "client_fixture",
+    WORKOS_REDIRECT_URI: "http://127.0.0.1:3000/auth/sso/callback",
+    WORKOS_API_TIMEOUT_MS: "10000", REDIS_URL: "redis://127.0.0.1:6379",
+    DATABASE_URL: "postgres://invalid"
+  };
+  assert.throws(() => loadConfig(env), /HTTPS WorkOS callback URI/);
+});
 test("SEC-LOG-001 orchestrator does not serialize provider secrets or raw callback values", async () => {
   const source = await readFile(new URL("../src/services/sso-orchestrator.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /console\.(log|error).*code/);
