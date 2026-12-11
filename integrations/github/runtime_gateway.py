@@ -9,7 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 import json
-from typing import Any, Literal, Mapping, Protocol
+import time
+from typing import Any, Callable, Literal, Mapping, Protocol
 
 from ipl.governance import GovernanceDecision
 
@@ -203,6 +204,9 @@ class GitHubToolGateway:
         policy: GitHubOperationPolicy, credential_resolver: CredentialResolver,
         executor: GitHubExecutor, response_validator: ResponseValidator,
         audit_sink: AuditSink, state_repository: StateRepository,
+        expected_issuer: str, expected_audience: str, expected_organization_id: int,
+        clock: Callable[[], float] = time.time,
+        max_resource_evidence_age_seconds: int = 2_592_000,
     ) -> None:
         adapters = (
             identity_verifier, resource_verifier, approval_verifier, policy,
@@ -219,7 +223,16 @@ class GitHubToolGateway:
         self._executor = executor
         self._response_validator = response_validator
         self._audit = audit_sink
+        if not expected_issuer or not expected_audience or expected_organization_id <= 0:
+            raise ValueError("trusted issuer, audience and organization ID are required")
+        if max_resource_evidence_age_seconds <= 0:
+            raise ValueError("resource evidence age limit must be positive")
         self._state = state_repository
+        self._issuer = expected_issuer
+        self._audience = expected_audience
+        self._organization_id = expected_organization_id
+        self._clock = clock
+        self._max_resource_evidence_age = max_resource_evidence_age_seconds
 
     def execute(self, request: GitHubOperationRequest, *, expected_state_version: int = 0) -> GatewayExecutionResult:
         digest = canonical_request_digest(request)
@@ -237,10 +250,24 @@ class GitHubToolGateway:
 
         try:
             identity = self._identity.verify(request)
-            if not identity.verified or identity.principal != request.actor_identity_ref:
+            now = int(self._clock())
+            if (
+                not identity.verified
+                or identity.principal != request.actor_identity_ref
+                or identity.issuer != self._issuer
+                or identity.audience != self._audience
+                or not identity.subject
+                or identity.organization_id != self._organization_id
+                or identity.expires_at_epoch <= now
+            ):
                 return record("DENY", "G1_IDENTITY_EVIDENCE_UNVERIFIED", phase="preflight")
             resource = self._resource.verify(request, identity)
-            if not resource.verified:
+            if (
+                not resource.verified
+                or not resource.source
+                or resource.observed_at_epoch > now
+                or now - resource.observed_at_epoch > self._max_resource_evidence_age
+            ):
                 return record("DENY", "G1_RESOURCE_EVIDENCE_UNVERIFIED", phase="preflight")
             approval = self._approval.verify(request)
             decision = self._policy.evaluate(
