@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 
 from ipl.github_operation_policy import GitHubOperationPolicy
+from orchestration.github_operation_orchestrator import GitHubOperationOrchestrator
 from integrations.github.runtime_gateway import (
     GitHubOperationRequest,
     GitHubResourceEvidence,
@@ -158,7 +159,7 @@ def make_gateway(*, identity=None, resource=None, approval=None, response=None, 
     policy = GitHubOperationPolicy(
         required_permissions={"repo.contents.read": frozenset({"contents:read"})}
     )
-    gateway = GitHubToolGateway(
+    gateway_impl = GitHubToolGateway(
         identity_verifier=identity,
         resource_verifier=resource,
         approval_verifier=approval,
@@ -173,7 +174,7 @@ def make_gateway(*, identity=None, resource=None, approval=None, response=None, 
         expected_organization_id=10001,
         clock=lambda: 1_796_947_200,
     )
-    return gateway, identity, resource, credentials, executor, audit, state
+    return GitHubOperationOrchestrator(gateway=gateway_impl), identity, resource, credentials, executor, audit, state
 
 
 def test_allow_runs_preflight_then_credentials_executor_validation_and_state():
@@ -335,7 +336,7 @@ def test_state_failure_after_external_execution_is_not_reported_as_success():
             raise OSError("synthetic persistence failure")
 
     gateway, _, _, credentials, executor, _, _ = make_gateway()
-    gateway._state = FailingState()
+    gateway._gateway._state = FailingState()
     result = gateway.execute(make_request())
 
     assert credentials.calls == executor.calls == 1
