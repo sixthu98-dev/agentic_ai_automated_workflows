@@ -104,7 +104,17 @@ Never persist credential values. Audit persistence failure is fail-closed for op
 
 The accompanying Python module is a small, dependency-pinned reference adapter. It provides RS256 JWT creation, gateway-mediated token exchange and API requests, response validation, and a redacted audit interface. It is not a production deployment package: production still requires a managed secret source, durable audit repository, concrete IPL policy engine, network/TLS controls, rate-limit handling, rotation/revocation procedures, and independent security review.
 
-## 9. Acceptance gates
+## 9. Independent acceptance and production readiness evidence
+
+Independent acceptance and production readiness are separate release controls. The independent review protocol is in `docs/acceptance/github-app-independent-acceptance.md`; production evidence requirements are in `docs/operations/github-app-production-readiness-evidence.md`.
+
+The machine-readable manifest is `evidence/github-app-release-evidence.json`. The validator `scripts/validate_github_app_release_evidence.py` provides:
+- `structural` mode to validate the manifest shape without claiming acceptance.
+- `release` mode to require a distinct independent reviewer, an APPROVED GitHub review for the exact candidate SHA, all PR-01 through PR-14 evidence records, and all required production owner sign-offs.
+
+CI intentionally verifies that the current incomplete manifest is rejected by release mode. A passing CI job proves the gate behaves fail-closed; it does NOT mean the release gate has passed.
+
+## 10. Acceptance gates
 
 ### Gate A — Specification
 - [x] Distinguish App authentication from installation authorization.
