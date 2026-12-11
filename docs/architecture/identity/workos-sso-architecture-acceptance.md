@@ -1,12 +1,12 @@
 # WorkOS SSO Architecture & Runtime Acceptance Specification
 
 - **Document ID:** ARD-SSO-001
-- **Version:** 1.0.0
-- **Status:** ARCHITECTURE DRAFT
+- **Version:** 1.0.1
+- **Status:** SPECIFICATION REVIEWED (CORRECTIONS APPLIED)
 - **System Domain:** Identity & Authentication Integration
 - **External Provider:** WorkOS SSO
 - **Repository Change Scope:** Specification-only
-- **Acceptance Status:** NOT YET VERIFIED
+- **Acceptance Status:** GATE A REVIEW IN PROGRESS
 - **Last Updated:** 2026-12-11
 
 ## 1. Purpose
@@ -70,7 +70,7 @@ The following invariants are mandatory for design, implementation, and verificat
 | Component | Responsibility |
 |---|---|
 | Application | Receives login requests, handles callbacks, and serves protected resources. |
-| Identity Context | Carries the resolved actor, tenant, and authentication context for a request. |
+| Identity Context | Carries request authentication status and the initiating browser/session context before authentication; carries a resolved actor and trusted tenant context only after identity validation. |
 | IPL | Evaluates identity policy, risk, governance constraints, and application authorization boundaries. |
 | Stateful Orchestrator | Coordinates login transactions, state correlation, callback processing, and workflow state transitions. |
 | Tool Governance Gateway | Performs pre-execution authorization for server-side external operations and validates returned results. |
@@ -141,6 +141,9 @@ CALLBACK PARAMETER VALIDATION
 ATOMIC STATE CONSUMPTION
           |
           v
+HANDLE PROVIDER ERROR OR CONTINUE
+          |
+          v
 IPL GOVERNANCE DECISION
           |
           v
@@ -167,18 +170,25 @@ POST-EXECUTION RESPONSE VALIDATION
 LOCAL IDENTITY RESOLUTION
           |
           v
-APPLICATION AUTHORIZATION CONTEXT
-          |
-          v
 SESSION ID REGENERATION / SESSION CREATION
           |
           v
 AUDIT / PERSISTENCE
+
+PROTECTED RESOURCE REQUEST (SEPARATE REQUEST)
+          |
+          v
+IPL / APPLICATION AUTHORIZATION
+          |
+          v
+ALLOW OR DENY RESOURCE OPERATION
 ```
 
-The callback state must be validated before the authorization code is exchanged. The returned profile and its organization must be validated after the exchange and before local identity mapping or session creation.
+The callback state must be validated and atomically consumed for both successful and provider-error callback outcomes before the application processes the outcome. A callback with missing or invalid state is rejected even when it also contains a provider error. The returned profile and its organization must be validated after code exchange and before local identity mapping or session creation.
 
-The Gateway governs server-side external operations. It does not need to intercept the browser's HTTP redirect to WorkOS.
+Before authentication, the Gateway receives an unauthenticated request context plus the trusted login-transaction context; it must not infer a verified actor from an untrusted callback parameter. After identity resolution, subsequent protected-resource requests carry the resolved local actor and tenant context.
+
+The Gateway governs server-side external operations. It does not need to intercept the browser's HTTP redirect to WorkOS. Application resource authorization is evaluated on the protected-resource request after session establishment, not represented as an unconditional grant during the SSO callback.
 
 ### 4.4 Authentication and Authorization Separation
 
@@ -236,7 +246,7 @@ Validate the callback state against the transaction created for the initiating b
 - Previously consumed state: reject.
 - State consumption is atomic so concurrent/replayed callbacks cannot both succeed.
 - Consume the transaction before exchanging the authorization code; when exchange fails, require a new login transaction rather than reusing the consumed state.
-- Validate state on both successful and provider-error callback paths when the provider returns the callback state.
+- Validate and atomically consume state on every callback path. Missing state on a provider-error callback is rejected; do not bypass correlation because the provider returned an error.
 
 ### AUTH-05 — Organization Identity Validation
 
@@ -336,6 +346,26 @@ The following test cases define the minimum runtime verification baseline.
 | SSO-018 | Concurrent sessions across application instances | Session isolation and transaction correlation preserved. |
 | SSO-019 | Invalid or malformed WorkOS profile | Response rejected before local identity/session creation. |
 | SSO-020 | Unauthorized business resource access | Authentication may remain valid, but resource authorization is denied. |
+
+### 6.4 Requirement-to-Test Traceability
+
+The companion Runtime Test Specification provides execution details. The minimum traceability mapping is:
+
+| Requirement | Primary test coverage |
+|---|---|
+| AUTH-01 — Session middleware placement | SSO-007, SSO-016, SSO-018 |
+| AUTH-02 — Request-scoped session isolation | SSO-007, SSO-018 |
+| AUTH-03 — Secure state generation | SSO-001, SSO-005, SSO-014 |
+| AUTH-04 — State validation and single-use consumption | SSO-005, SSO-014, SSO-016 |
+| AUTH-05 — Organization validation | SSO-006, SSO-015, SSO-019 |
+| AUTH-06 — Session lifecycle | SSO-010, SSO-013, SSO-016 |
+| AUTH-07 — SDK/runtime compatibility | SSO-001, SSO-011, SSO-012; plus CI dependency/runtime evidence |
+| AUTH-08 — Session persistence/failure handling | SSO-017, SSO-018 |
+| AUTH-09 — Provider allowlist | SSO-002 |
+| AUTH-10 — Callback/error handling | SSO-003, SSO-004, SSO-011, SSO-019 |
+| Protected-resource authentication/authorization boundary | SSO-008, SSO-009, SSO-020 |
+
+A single test may support multiple requirements, but each requirement must have at least one positive or negative assertion appropriate to its security objective. The companion test specification defines the setup, execution, assertion, test level, and required evidence for each test ID.
 
 ### 6.1 Unit Tests
 
@@ -562,7 +592,7 @@ INDEPENDENT ACCEPTANCE
 PRODUCTION READINESS REVIEW
 ```
 
-- **Specification status:** ARCHITECTURE DRAFT
+- **Specification status:** REVIEWED WITH CORRECTIONS; Gate A traceability is completed in the companion Runtime Test Specification.
 - **Runtime enforcement status:** NOT VERIFIED
 - **CI evidence status:** NOT GENERATED
 - **Independent acceptance status:** NOT ACCEPTED
