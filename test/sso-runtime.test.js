@@ -81,7 +81,7 @@ test("SSO-011 maps WorkOS timeouts to a controlled failure without a session", a
   const h = createHarness({ exchangeError: new Error("simulated timeout") });
   const agent = h.createAgent(); const { state } = await startLogin(agent);
   const response = await agent.get("/auth/sso/callback?state=" + encodeURIComponent(state) + "&code=valid");
-  assert.equal(response.status, 502); assert.equal(response.body.error, "WORKOS_EXCHANGE_FAILED");
+  assert.equal(response.status, 502); assert.equal(response.body.error, "service_unavailable");
   await agent.get("/auth/session").expect(401);
 });
 test("SSO-012 rejects a failed authorization-code exchange and prevents callback retry", async () => {
@@ -128,7 +128,7 @@ test("SSO-017 fails closed when the session store is unavailable", async () => {
   };
   const h = createHarness({ sessionStore: brokenStore });
   const response = await h.createAgent().get("/auth/sso/login/primary");
-  assert.equal(response.status, 503); assert.equal(h.calls.authorization, 0);
+  assert.equal(response.status, 503); assert.equal(h.calls.authorization, 0); assert.equal(h.stateStore.records.size, 0);
 });
 test("SSO-019 rejects malformed WorkOS profiles before local identity resolution", async () => {
   const variants = [
