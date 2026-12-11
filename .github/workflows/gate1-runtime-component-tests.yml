@@ -97,6 +97,12 @@ jobs:
           print("PASS: component evidence is complete and commit-bound")
           PY
 
+      - name: Validate runtime JUnit and classify evidence scope
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.sha }}
+          GATE1_RUNTIME_EVIDENCE_DIR: artifacts/gate1-runtime
+        run: python scripts/verify_gate1_runtime_evidence.py
+
       - name: Upload Gate 1 runtime component evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
