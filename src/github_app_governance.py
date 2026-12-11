@@ -1,6 +1,7 @@
 """Fail-closed reference runtime for GitHub App authentication and API execution."""
 from __future__ import annotations
 
+import calendar
 import hashlib
 import json
 import time
@@ -205,7 +206,7 @@ class InstallationTokenProvider:
         if not isinstance(token, str) or not token or not isinstance(expires_at, str):
             raise ResponseValidationError("installation token response is missing token or expires_at")
         try:
-            expiry = time.mktime(time.strptime(expires_at, "%Y-%m-%dT%H:%M:%SZ"))
+            expiry = calendar.timegm(time.strptime(expires_at, "%Y-%m-%dT%H:%M:%SZ"))
         except ValueError as exc:
             raise ResponseValidationError("installation token expires_at is invalid") from exc
         if expiry <= self.clock() + 60:
