@@ -26,6 +26,8 @@
   "verification_status": ["VERIFIED", "UNVERIFIED", "EXPIRED", "REJECTED"],
   "actor_type": ["USER", "BOT", "WORKLOAD"],
   "credential_type": ["github_pat", "github_app_private_key", "github_app_installation_token"],
+  "pat_subtype": ["fine_grained", "classic"],
+  "policy_domain": ["GITHUB_ENTERPRISE", "IPL_INTERNAL", "CROSS_CUTTING"],
   "api_type": ["REST", "GRAPHQL"],
   "resource_scope": ["repository", "organization", "account"]
 }
@@ -175,57 +177,95 @@ The exact GitHub permission evidence source and expiry header mapping require ve
 
 Transport success alone is not business-operation success. The response validator must verify the target resource, response schema, expected ref/SHA, and operation-specific postcondition before state advancement.
 
-## 8. Gate 1 decision sequence
+## 8. Canonical Gate 1 evaluation sequence
 
-```text
-REQUEST
-  |
-  v
-Validate schema + operation registry
-  |
-  v
-Verify trusted principal evidence
-  |
-  v
-G1-M01 identity
-  |
-  v
-G1-M02 PAT / credential restriction
-  |
-  v
-G1-M03 repository scope
-  |
-  v
-G1-M04 token lifecycle
-  |
-  v
-IPL + Gateway decision
-  |-- DENY / ESCALATE --> STOP; no secret resolution
-  |-- MODIFY ----------> rebuild request; restart validation
-  |-- ALLOW -----------> resolve credential; execute registered operation
-  |
-  v
-Validate response + evidence
-  |
-  v
-State update + audit persistence
-```
+The four primary modules and shared G1-C01 control follow CANONICAL-MODULE-MAP.md. Every decision MUST be attributable to a policy owner and domain.
 
-## 9. Reason-code baseline
+    REQUEST
+      |
+      v
+    Validate schema + registered operation + trace context
+      |
+      v
+    Verify trusted authentication context
+      |
+      v
+    G1-M01 Identity Validation
+      |
+      v
+    G1-M02 PAT Access Restriction (PATs only)
+      |-- GitHub Enterprise policy result
+      |-- IPL internal PAT policy result
+      |
+      v
+    G1-C01 Credential & Resource Scope Binding
+      |-- PAT permission/resource grant
+      |-- GitHub App installation repository selection
+      |
+      v
+    G1-M03 PAT Lifecycle Governance (PATs only)
+      |-- App token expires_at handled by App credential adapter
+      |
+      v
+    G1-M04 Approval Governance (where applicable)
+      |-- GitHub Fine-grained PAT approval
+      |-- IPL operation approval
+      |
+      v
+    Aggregate Gate 1 evidence + final IPL/Gateway decision
+      |-- DENY / ESCALATE --> STOP; resolver=0; executor=0
+      |-- MODIFY ----------> rebuild request; restart every applicable check
+      |-- ALLOW -----------> resolve credential; execute registered operation
+      |
+      v
+    Validate response identity + postconditions + evidence
+      |
+      v
+    State update + audit persistence
 
-| Reason code | Meaning | Default outcome |
-|---|---|---|
-| `IDENTITY_CONTEXT_MISSING` | Trusted authentication context is absent | DENY |
-| `IDENTITY_EVIDENCE_UNVERIFIED` | Principal evidence is not verified | DENY |
-| `IDENTITY_EVIDENCE_EXPIRED` | Authentication evidence is stale/expired | DENY |
-| `IDENTITY_SCOPE_MISMATCH` | Issuer, audience, tenant, or workload scope mismatches | DENY |
-| `CREDENTIAL_TYPE_BLOCKED` | Credential type violates policy | DENY |
-| `CREDENTIAL_PERMISSION_EXCESS` | Credential exceeds allowed permission policy | DENY |
-| `REPOSITORY_SCOPE_MISMATCH` | Verified repository differs from target | DENY |
-| `TOKEN_EXPIRY_MISSING` | Expiry evidence is absent or unverifiable | DENY |
-| `TOKEN_NEAR_EXPIRY` | Token is within configured warning threshold | ALLOW only if all other checks pass; emit warning |
-| `OPERATION_NOT_REGISTERED` | Operation has no exact registered contract | DENY |
-| `IPL_DECISION_NOT_ALLOW` | IPL did not return ALLOW | DENY / ESCALATE as decided |
+The system-wide IPL remains the authority for the final ALLOW/DENY/MODIFY/ESCALATE decision. Gate 1 supplies domain evidence; it does not replace IPL or the Tool Governance Gateway.
+
+## 9. Canonical reason-code registry
+
+Reason codes are stable identifiers. Policy domain and owning module/control MUST be recorded with every decision.
+
+| Reason code | Owner / domain | Meaning | Default outcome |
+|---|---|---|---|
+| G1_IDENTITY_CONTEXT_MISSING | G1-M01 / IPL_INTERNAL | Trusted context absent | DENY |
+| G1_IDENTITY_EVIDENCE_UNVERIFIED | G1-M01 / IPL_INTERNAL | Principal evidence not verified | DENY |
+| G1_IDENTITY_EVIDENCE_EXPIRED | G1-M01 / IPL_INTERNAL | Authentication evidence stale/expired | DENY |
+| G1_IDENTITY_SCOPE_MISMATCH | G1-M01 / IPL_INTERNAL | Issuer, audience, tenant or workload scope mismatch | DENY |
+| G1_IDENTITY_CALLER_ASSERTION_IGNORED | G1-M01 / IPL_INTERNAL | Caller principal assertion ignored; verified identity remains authoritative | WARN / policy-defined |
+| G1_GITHUB_CREDENTIAL_INVALID | G1-M01 / GITHUB_ENTERPRISE | GitHub rejected or revoked credential | DENY |
+| G1_GHE_PAT_ACCESS_RESTRICTED | G1-M02 / GITHUB_ENTERPRISE | Enterprise PAT policy blocks access | DENY |
+| G1_GHE_PAT_POLICY_UNVERIFIED | G1-M02 / GITHUB_ENTERPRISE | Enterprise policy could not be verified | DENY |
+| G1_IPL_PAT_TYPE_BLOCKED | G1-M02 / IPL_INTERNAL | PAT subtype blocked by IPL | DENY |
+| G1_IPL_PAT_PERMISSION_EXCESS | G1-M02 / IPL_INTERNAL | PAT permission exceeds IPL policy | DENY |
+| G1_CREDENTIAL_TYPE_UNSUPPORTED | G1-C01 / CROSS_CUTTING | Credential type unknown/unsupported | DENY |
+| G1_CREDENTIAL_PERMISSION_UNVERIFIED | G1-C01 / CROSS_CUTTING | Permission evidence missing/unverified | DENY |
+| G1_RESOURCE_SCOPE_MISMATCH | G1-C01 / CROSS_CUTTING | Credential scope does not match target | DENY |
+| G1_RESOURCE_REPOSITORY_ID_MISMATCH | G1-C01 / CROSS_CUTTING | Repository ID/name mismatch | DENY |
+| G1_RESOURCE_INSTALLATION_REPOSITORY_NOT_GRANTED | G1-C01 / CROSS_CUTTING | App installation does not grant target repository | DENY |
+| G1_PAT_LIFECYCLE_EXPIRY_MISSING | G1-M03 / GITHUB_ENTERPRISE | PAT expiry evidence missing | DENY |
+| G1_PAT_LIFECYCLE_EXPIRY_INVALID | G1-M03 / GITHUB_ENTERPRISE | PAT expiry evidence malformed | DENY |
+| G1_PAT_LIFECYCLE_EXPIRED | G1-M03 / GITHUB_ENTERPRISE | PAT expired | DENY |
+| G1_IPL_PAT_MAX_AGE_EXCEEDED | G1-M03 / IPL_INTERNAL | IPL PAT maximum age exceeded | DENY |
+| G1_PAT_LIFECYCLE_NEAR_EXPIRY | G1-M03 / IPL_INTERNAL | PAT within configured warning threshold | WARN; ALLOW only if all checks pass |
+| G1_PAT_LIFECYCLE_AUDIT_FAILED | G1-M03 / IPL_INTERNAL | Mandatory lifecycle audit failed | DENY |
+| G1_GHE_APPROVAL_REQUIRED | G1-M04 / GITHUB_ENTERPRISE | GitHub Fine-grained PAT approval required | DENY / pending |
+| G1_GHE_APPROVAL_PENDING | G1-M04 / GITHUB_ENTERPRISE | GitHub PAT approval pending | DENY / pending |
+| G1_GHE_APPROVAL_UNVERIFIED | G1-M04 / GITHUB_ENTERPRISE | GitHub PAT approval state unverified | DENY |
+| G1_IPL_APPROVAL_REQUIRED | G1-M04 / IPL_INTERNAL | Operation requires IPL human approval | ESCALATE / pending |
+| G1_IPL_APPROVAL_AUTHORITY_DENIED | G1-M04 / IPL_INTERNAL | Approver lacks required authority | DENY |
+| G1_IPL_APPROVAL_BINDING_MISMATCH | G1-M04 / IPL_INTERNAL | Approval bound to another request/resource/action | DENY |
+| G1_IPL_APPROVAL_EXPIRED | G1-M04 / IPL_INTERNAL | Approval expired/revoked | DENY |
+| G1_IPL_APPROVAL_REPLAY_DETECTED | G1-M04 / IPL_INTERNAL | Approval identifier replayed | DENY |
+| G1_OPERATION_NOT_REGISTERED | Cross-module / IPL_INTERNAL | Operation lacks registered contract | DENY |
+| G1_GOVERNANCE_DECISION_NOT_ALLOW | Cross-module / IPL_INTERNAL | Final IPL/Gateway decision is not ALLOW | DENY / ESCALATE |
+| G1_EVIDENCE_RESPONSE_RESOURCE_MISMATCH | Cross-module / CROSS_CUTTING | Response identifies another resource | DENY; no state advance |
+| G1_EVIDENCE_AUDIT_PERSISTENCE_FAILED | Cross-module / CROSS_CUTTING | Mandatory evidence persistence failed | DENY |
+
+A WARN outcome such as near-expiry is not a permission grant. Access may proceed only when all mandatory controls and the final IPL/Gateway decision allow it.
 
 ## 10. Integrity, privacy, and persistence
 
@@ -234,3 +274,17 @@ State update + audit persistence
 - Persist only non-secret metadata and evidence references.
 - Keep database as persistence substrate; do not conflate persisted records with Memory, Knowledge, Evidence, or live State.
 - Apply retention and access controls to audit records; never include token values or private keys.
+
+
+## 11. Policy ownership and credential-type evidence
+
+| Control | External evidence owner | IPL internal evidence owner |
+|---|---|---|
+| G1-M02 PAT access | GitHub Enterprise PAT access policy and actual API authorization outcome | IPL PAT type/permission policy |
+| G1-C01 resource binding | GitHub-verified repository permission and App installation repository selection | Canonical resource/operation policy and principal binding |
+| G1-M03 PAT lifecycle | Authoritative PAT expiry evidence and Enterprise lifetime configuration | IPL maximum age, warning threshold and mandatory audit policy |
+| G1-M04 approval | GitHub Fine-grained PAT approval state | IPL risk-based operation approval and verified human authority |
+
+GitHub App installation-token expiry MUST be validated by its type-specific adapter using expires_at; the PAT expiry header is not an App token contract. Classic PAT GitHub approval is NOT_APPLICABLE. External and internal policy outcomes remain separate evidence records.
+
+Every decision/evidence record MUST include module_id or control_id, policy_domain, policy_id, policy_version, reason_code, request_sha256, principal_ref, resource_ref, trace_id, and verifier/source provenance where applicable.

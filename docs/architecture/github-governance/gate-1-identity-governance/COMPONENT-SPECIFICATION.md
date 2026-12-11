@@ -1,9 +1,11 @@
 # Gate 1 — Identity Governance Component Specification
 
+> Canonical module/control registry: CANONICAL-MODULE-MAP.md.
+
 - **Status:** Draft — WP0/WP1 baseline
 - **Version:** 0.1.0
 - **Parent:** IPL / Tool Governance Gateway
-- **Scope:** GitHub identity validation, PAT restriction, repository access, and token lifecycle
+- **Scope:** Four primary Gate 1 modules and shared G1-C01 credential/resource-scope control
 - **Implementation status:** Specification only; no runtime component is created by this document
 
 ## 1. Purpose
@@ -38,8 +40,9 @@ Tool Governance Gateway
 Gate 1 — GitHub Identity Governance
   + G1-M01 Identity Validation
   + G1-M02 PAT Access Restriction
-  + G1-M03 Repository Access Governance
-  + G1-M04 Token Lifecycle Governance
+  + G1-M03 PAT Lifecycle Governance
+  + G1-M04 Approval Governance
+  + G1-C01 Credential & Resource Scope Binding (cross-cutting)
         |
         v
 Registered GitHub Execution Adapter
@@ -54,45 +57,64 @@ The diagram describes the target boundary. The inspected repository does not yet
 
 | Component | Responsibility | Required input | Output |
 |---|---|---|---|
-| Authentication Context Verifier | Validate trusted issuer, subject, audience, freshness, tenant/workload binding | Authentication assertion and verifier configuration | Verified principal evidence or failure |
-| G1-M01 Identity Validation | Resolve User/Bot actor from verified GitHub identity evidence | Verified principal and GitHub verification result | Resolved actor identity |
-| G1-M02 PAT Access Restriction | Enforce allowed credential type and least-privilege scope | Credential type and verified permission evidence | Pass/deny with reason code |
-| G1-M03 Repository Access Governance | Match verified owner/repository scope to requested target | Verified repository evidence and canonical target | Pass/deny with scope result |
-| G1-M04 Token Lifecycle Governance | Validate expiry and lifecycle metadata; issue near-expiry warning | Verified expiry evidence and policy threshold | Pass/deny/warning and audit event |
-| IPL Decision Interface | Apply system-wide goal, context, policy, risk, and safety decision | Canonical request plus Gate 1 evidence | ALLOW / DENY / MODIFY / ESCALATE |
-| Tool Governance Gateway | Enforce ordered checks, credential-resolution boundary, execution, and response validation | Request and governance results | Execution result and validated evidence |
+| Authentication Context Verifier | Verify issuer, subject, audience, freshness, tenant/workload binding and provenance | Authentication assertion and trusted verifier configuration | Verified principal evidence or failure |
+| G1-M01 Identity Validation | Resolve User/Bot/Workload actor from trusted context and GitHub verification evidence | Verified principal and GitHub identity result | Resolved actor identity |
+| G1-M02 PAT Access Restriction | Check GitHub Enterprise PAT access restriction and IPL PAT-specific credential/permission policy as separate decisions | PAT subtype, Enterprise policy evidence, verified PAT permission evidence, IPL policy version | External and internal policy results with separate reason codes |
+| G1-M03 PAT Lifecycle Governance | Check PAT expiry evidence, IPL maximum age, warning boundaries and non-secret audit | PAT expiry evidence, observation time, lifecycle policy | Pass/deny/warning and audit event |
+| G1-M04 Approval Governance | Check GitHub Fine-grained PAT approval and IPL operation-level approver authority independently | GitHub PAT approval evidence, operation risk classification, trusted approver evidence | External approval result and/or IPL approval result |
+| G1-C01 Credential & Resource Scope Binding | Bind any supported credential type to principal, exact target resource, operation and verified permission; validate App installation repository selection | Credential evidence, credential-type adapter result, canonical repository ID/full name, operation contract | Shared pass/deny resource-scope decision |
+| IPL Decision Interface | Apply system-wide goal, context, policy, risk, safety and execution decision | Canonical request plus Gate 1 evidence | ALLOW / DENY / MODIFY / ESCALATE |
+| Tool Governance Gateway | Enforce ordered checks, credential-resolution boundary, execution, response validation and evidence correlation | Request and governance results | Execution result and validated evidence |
 
 ## 4. Module requirements
 
-### G1-M01 — Identity Validation / Resolution
+### G1-M01 — Identity Validation
 
-- GitHub App installation identity and user identity must be distinguished.
-- For the source matrix's App case, a valid installation token resolves to `actor_type=Bot` and an App bot login; the specified test says not to call the `/user` API for that case.
-- For the source matrix's fine-grained PAT case, a valid user token resolves to `actor_type=User` and the verified username.
-- Invalid or revoked credentials must fail with a G1-M01 error.
-- The principal must come from verified authentication evidence, never from a caller-supplied `X-IPL-Credential-Principal` or equivalent header.
+- The effective principal MUST come from a trusted, verified authentication context; caller-supplied identity headers are untrusted.
+- GitHub App installation identity and human PAT identity MUST remain distinguishable.
+- Valid GitHub App installation credentials resolve to verified App bot identity using an App-specific verification flow.
+- Valid user PAT identity resolves to the verified canonical user identity.
+- Invalid, revoked, expired, stale, malformed, or unverifiable identity evidence is denied.
+- A conflicting X-IPL-Credential-Principal value MUST NOT override the verified principal; record a sanitized security event where policy requires.
 
 ### G1-M02 — PAT Access Restriction
 
-- Enforce explicit policy for classic PAT use; the supplied test matrix uses `allow_classic_pat=False`.
-- Reject over-privileged scopes, including the source examples `delete_repo` and `admin:org`.
-- Permission checks must use verified permission evidence, not a caller's assertion or stored metadata alone.
-- Unknown credential type or unknown scope is denied.
+- This module is PAT-specific. GitHub App installation tokens are not PATs and MUST NOT be evaluated as PATs.
+- Evaluate GitHub Enterprise Fine-grained PAT and Classic PAT access restriction using authoritative Enterprise policy evidence and actual API authorization outcomes.
+- Evaluate IPL-owned PAT allowlist, prohibited permission sets, and operation-specific least-privilege constraints independently from GitHub policy.
+- A GitHub Enterprise policy result MUST NOT be inferred from allow_classic_pat or another IPL config value.
+- An IPL policy result MUST NOT be treated as proof that GitHub Enterprise permits access.
+- Unknown PAT subtype, missing Enterprise policy evidence, or unknown PAT permission fails closed.
 
-### G1-M03 — Repository Access Governance
+### G1-C01 — Credential & Resource Scope Binding (cross-cutting)
 
-- Bind credential evidence to the exact target owner and repository.
-- A credential scoped to `repo-A` must not authorize an operation against `repo-B`.
-- A positive App installation case must still prove that the requested repository is the repository selected/authorized by the installation.
-- Repository identifiers and names must be consistent; missing or contradictory scope evidence is denied.
+- Apply to all supported credential types, including fine-grained/classic PATs where allowed and GitHub App installation tokens.
+- Bind verified principal, credential evidence, owner, immutable repository ID, repository full name, registered operation and permission grant.
+- Deny when repository ID and owner/repository full name disagree.
+- Deny PAT repo-A evidence used against repo-B.
+- Permit an App installation operation only when the exact repository is in the verified installation repository selection and the requested operation is within granted permissions.
+- Never infer repository access from Enterprise/org membership or an App installation on a different repository.
+- Missing, ambiguous, stale, or contradictory resource evidence is denied.
 
-### G1-M04 — Token Lifecycle Governance
+### G1-M03 — PAT Lifecycle Governance
 
-- Require a verifiable token expiry value/header; the source matrix names `GitHub-Authentication-Token-Expiration`.
-- Reject a missing expiry value as a non-expiring/unknown-lifecycle condition.
-- Apply the source's example warning threshold of less than seven days.
-- A near-expiry token may pass the access check with a warning and an audit record, as stated by TC-G1-09.
-- The expiry evidence source and observation time must be retained without storing the token value.
+- Require authoritative PAT expiry evidence from the selected GitHub host/API contract; validate parsing, timezone normalization and observation time.
+- Reject missing, malformed, or already-expired PAT expiry evidence where expiry is mandatory.
+- Apply the IPL maximum PAT age and configured near-expiry warning threshold as separate internal policy checks.
+- Preserve the less-than-seven-days warning rule as a configurable example policy; exactly seven days is not less than seven days under the current exclusive boundary.
+- Record only non-secret credential ID/keyed fingerprint, resolved actor, expiry, remaining lifetime, warning, policy version and trace ID.
+- Failure of mandatory lifecycle audit persistence fails closed.
+- GitHub App installation-token expires_at is validated by the App credential adapter and is not a PAT expiry-header test.
+
+### G1-M04 — Approval Governance
+
+- Maintain separate evidence and decision records for GitHub Fine-grained PAT approval and IPL operation approval.
+- GitHub PAT approval applies only to Fine-grained PATs under the configured Enterprise/Organization policy; Classic PAT approval is NOT_APPLICABLE.
+- IPL approval is required only for explicitly versioned approval-gated operations; routine read-only operations do not automatically require HITL.
+- Verify approver identity and authority from trusted authentication evidence.
+- Bind IPL approval to requester, approver, operation, canonical resource, request digest, policy version, issue time and expiry.
+- Reject missing, pending, rejected, expired, revoked, malformed, wrong-scope or replayed approval evidence.
+- An ESCALATE decision creates a human-review state; it is not approval and cannot authorize execution.
 
 ## 5. Trust and data boundaries
 

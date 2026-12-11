@@ -1,84 +1,102 @@
 # Gate 1 — Test Traceability Matrix
 
-- **Status:** Draft — reconstructed specification baseline recorded; implementation tests not run
-- **Version:** 0.1.0
-- **Source:** Reconstructed and completed `Gate 1 Identity Governance Test Specification.md` v1.0.0; nine visible source cases preserved and additional governance tests explicitly marked as reconstructed
-- **Architecture baseline:** ADR-001 and COMPONENT-SPECIFICATION.md
-- **Execution status:** Not run by this documentation-only change
+- **Status:** Draft — consolidated canonical mapping; runtime tests not run
+- **Version:** 1.0.0
+- **Canonical source:** CANONICAL-MODULE-MAP.md
+- **Normative specification:** Gate 1 Identity Governance Test Specification.md
+- **Execution status:** NOT_RUN — documentation-only consolidation
 
-## 1. Source integrity note
+## 1. Source integrity and migration policy
 
-The Library source supplied for restoration contained an HTML comment placeholder, two visible token-expiry/audit requirements, and nine test cases. The missing prose was not recoverable from that source. The completed v1.0.0 specification preserves all nine visible scenarios and reconstructs the missing normative requirements from the Gate 1 architecture decisions and the four-module direction. Reconstructed requirements are explicitly distinguished from verbatim source content.
+The original source supplied for restoration contained a placeholder, two visible token-lifecycle/audit requirements and nine test cases. The missing prose could not be recovered verbatim. TC-G1-01 through TC-G1-09 are preserved as source-visible scenarios; additional controls are explicitly reconstructed. Test IDs are retained while their module assignment is normalized against the canonical map.
 
-## 2. Source test-case mapping
+## 2. Source-preserved test cases
 
-| Test Case ID | Module | Source scenario | Input / condition | Expected result from source | Proposed test layer | Status |
-|---|---|---|---|---|---|---|
-| TC-G1-01 | G1-M01 | Valid GitHub App Identity Resolution | `ghs_` token + valid App Installation | `actor_type=Bot`, login `<app>[bot]`; must not call `/user` API | Unit + mocked GitHub contract | Specified; not run |
-| TC-G1-02 | G1-M01 | Valid Fine-grained PAT Resolution | `github_pat_` token + valid User | `actor_type=User`, login `<username>` | Unit + mocked GitHub contract | Specified; not run |
-| TC-G1-03 | G1-M01 | Invalid / Revoked Token | Expired/invalid token; `401 Bad credentials` | Fail with G1-M01 error | Unit + mocked GitHub contract | Specified; not run |
-| TC-G1-04 | G1-M02 | Classic PAT Policy Violation | `ghp_` token; `allow_classic_pat=False` | Fail with G1-M02 error (Blocked) | Policy unit test | Specified; not run |
-| TC-G1-05 | G1-M02 | Over-privileged Scope Detection | `delete_repo` or `admin:org` scope | Fail with G1-M02 error | Policy unit test | Specified; not run |
-| TC-G1-06 | G1-M02 | Unauthorized Repository Access | PAT scoped to repo-A; target repo-B | Fail with G1-M02 resource-scope reason | Resource-scope contract test | Specified; not run |
-| TC-G1-07 | G1-M02 | Authorized Repository Access | App installed on repo-A; target repo-A | Pass G1-M02 resource-scope check | Resource-scope contract test | Specified; not run |
-| TC-G1-08 | G1-M03 | Non-expiring Token Rejection | Missing `GitHub-Authentication-Token-Expiration` header | Fail with G1-M03 error | Lifecycle unit + mocked header test | Specified; not run |
-| TC-G1-09 | G1-M03 | Near-Expiry Warning & Audit | Token expires in 3 days; threshold less than 7 days | Pass with warning and create Audit Log entry | Lifecycle + audit contract test | Specified; not run |
+| Test ID | Canonical module/control | Scenario | Expected result | Test layer | Status |
+|---|---|---|---|---|---|
+| TC-G1-01 | G1-M01 | Valid GitHub App identity resolution | Verified BOT actor and canonical App bot login; no user identity substitution | Unit + mocked GitHub contract | Specified; NOT_RUN |
+| TC-G1-02 | G1-M01 | Valid Fine-grained PAT identity resolution | Verified USER actor and canonical username | Unit + mocked GitHub contract | Specified; NOT_RUN |
+| TC-G1-03 | G1-M01 | Invalid/revoked credential | Deny on GitHub invalid-credential response; no guessed identity | Unit + mocked GitHub contract | Specified; NOT_RUN |
+| TC-G1-04 | G1-M02 | Classic PAT policy violation | Deny when GitHub Enterprise or IPL policy blocks Classic PAT use; record each applicable domain separately | Policy unit + adapter contract | Specified; NOT_RUN |
+| TC-G1-05 | G1-M02 | Prohibited PAT permission | Deny prohibited PAT permission under approved policy | Policy unit | Specified; NOT_RUN |
+| TC-G1-06 | G1-C01 | Unauthorized repository access | Deny PAT scoped to repo-A when target is repo-B | Resource-scope contract | Specified; NOT_RUN |
+| TC-G1-07 | G1-C01 | Authorized App repository access | Pass scope check only when installation selection includes exact repo-A and operation permission is granted | Resource-scope contract | Specified; NOT_RUN |
+| TC-G1-08 | G1-M03 | Missing PAT expiry evidence | Deny when PAT expiry evidence is mandatory and absent | Lifecycle unit + mocked response | Specified; NOT_RUN |
+| TC-G1-09 | G1-M03 | Near-expiry PAT warning/audit | Emit warning and non-secret audit at 3 days remaining; continue only if all other controls pass | Lifecycle + audit contract | Specified; NOT_RUN |
 
-## 3. Existing repository test evidence inspected in WP0
+## 3. Reconstructed negative, boundary and approval tests
 
-| Existing path | Observed coverage | Relationship to Gate 1 | Limitation |
+These requirements were added because the supplied source text was incomplete. They are normative proposed coverage, not verbatim recovered source cases.
+
+| Test ID | Module/control | Scenario | Expected result | Evidence |
+|---|---|---|---|---|
+| TC-G1-10 | G1-M01 | Caller forges X-IPL-Credential-Principal while verified context is absent | DENY; never construct principal from caller input; resolver/executor = 0 | Sanitized identity denial + call counts |
+| TC-G1-11 | G1-M01 | Wrong issuer, audience, signature, subject binding or stale context | DENY | Verifier result + reason code |
+| TC-G1-12 | G1-M01 | Caller principal conflicts with verified principal | Verified principal remains authoritative; ignore assertion and record safe security evidence | Verified principal reference + warning/audit |
+| TC-G1-13 | G1-C01 | Unknown credential type or unverifiable permission evidence | DENY | Credential/resource evidence |
+| TC-G1-14 | G1-C01 | Credential permission does not cover registered operation | DENY before resolution | Operation-permission decision |
+| TC-G1-15 | G1-C01 | Repository ID and owner/full-name do not identify the same repository | DENY; no state advance | Canonical resource comparison |
+| TC-G1-16 | G1-M03 | PAT expiry malformed, timezone-ambiguous or already expired | DENY | Parsed/normalized expiry result |
+| TC-G1-17 | G1-M03 | PAT expiry exactly seven days away | No less-than-seven-days warning under exclusive threshold | Boundary assertion |
+| TC-G1-18 | G1-M03 | Mandatory lifecycle audit persistence fails | DENY protected operation | Audit sink failure + resolver/executor = 0 |
+| TC-G1-19 | G1-M04 | GitHub Fine-grained PAT approval required but missing/pending | DENY/pending; executor not called | GitHub approval state |
+| TC-G1-20 | G1-M04 | GitHub PAT approval rejected, expired or unverifiable | DENY | External approval evidence |
+| TC-G1-21 | G1-M04 | IPL approval-gated operation has no approval evidence | ESCALATE/pending; executor not called | IPL approval requirement |
+| TC-G1-22 | G1-M04 | Approver identity valid but authority insufficient | DENY | Verified approver/authority result |
+| TC-G1-23 | G1-M04 | Approval bound to another repository, operation, requester or request digest | DENY | Approval binding comparison |
+| TC-G1-24 | G1-M04 | Consumed approval identifier replayed | DENY and emit replay audit event | Replay result |
+| TC-G1-25 | G1-M04 | Material request change after approval | Invalidate prior approval; require re-approval | Old/new request digest comparison |
+| TC-G1-26 | Cross-module | Final IPL/Gateway decision is DENY or ESCALATE | Resolver=0; executor=0 | Instrumented collaborator call counts |
+| TC-G1-27 | Cross-module | IPL returns MODIFY | Rebuild narrowed request and re-run every applicable check; original request executor=0 | Original/modified request digests |
+| TC-G1-28 | Cross-module | GitHub response identifies another owner/repository | Reject result; no success report or state advance | Response-validation evidence |
+| TC-G1-29 | Cross-module | Audit/evidence payload contains token/private-key/auth-header material | Reject serialization; no secret in artifacts | Secret-leak scan report |
+| TC-G1-30 | Cross-module | Executor invoked without correlated explicit IPL/Gateway ALLOW | DENY at gateway boundary; executor call count=0 | Decision correlation + call count |
+
+## 4. Requirement-to-evidence traceability
+
+| Requirement ID | Module/control | Policy domain | Test IDs | Required evidence |
+|---|---|---|---|---|
+| G1-M01-REQ-01..08 | G1-M01 | IPL_INTERNAL + GITHUB_ENTERPRISE identity evidence | TC-G1-01..03, TC-G1-10..12 | Verified principal reference, verifier ID, issuer/audience/freshness, reason code |
+| G1-M02-REQ-01..06 | G1-M02 | GITHUB_ENTERPRISE + IPL_INTERNAL | TC-G1-04..05 plus Enterprise policy boundary tests | External PAT policy snapshot/API result and separate IPL PAT decision |
+| G1-C01-REQ-01..08 | G1-C01 | CROSS_CUTTING | TC-G1-06..07, TC-G1-13..15 | Credential type, permission provenance, repository ID/full-name match, installation repository selection |
+| G1-M03-REQ-01..08 | G1-M03 | GITHUB_ENTERPRISE + IPL_INTERNAL | TC-G1-08..09, TC-G1-16..18 | PAT expiry source, normalized expiry, IPL lifecycle result, non-secret audit reference |
+| G1-M04-REQ-01..10 | G1-M04 | GITHUB_ENTERPRISE + IPL_INTERNAL | TC-G1-19..25 | GitHub PAT approval state, trusted approver identity/authority, request-bound approval evidence |
+| CROSS-REQ-01..05 | Cross-module | IPL_INTERNAL + CROSS_CUTTING | TC-G1-26..30 | IPL decision, gateway decision, resolver/executor call counts, response validation, evidence scan |
+
+## 5. CI and artifact mapping
+
+The following are proposed implementation targets, not claims that these tests/jobs already exist:
+
+| Module/control | Proposed test file | Proposed focused CI check | JUnit artifact |
 |---|---|---|---|
-| `tests/test_git_credential_helper.py` | Git credential input parsing, HTTPS GitHub remote validation, scope mismatch before provider call, no password accepted from Git input, store/erase no-op, invalid token payload handling | Supports input/resource-boundary and secret-handling controls | Does not implement or verify TC-G1-01 through TC-G1-09 as a complete suite |
-| `integrations/github/endpoint_validator.py` | Exact endpoint registry and contract validation | Supports registered-operation enforcement | No Gate 1 identity or lifecycle test coverage shown by this source inspection |
-| `integrations/github/credential_provider.py` | Credential metadata/evidence policy and post-policy secret resolution | Supports credential evidence and repository-scope checks | Evidence provenance is supplied to the provider; this module does not itself authenticate the evidence source |
+| G1-M01 | tests/gate1/test_identity_validation.py | gate1_identity_validation | gate1/identity-validation/junit.xml |
+| G1-M02 | tests/gate1/test_pat_access_restriction.py | gate1_pat_access_restriction | gate1/pat-access-restriction/junit.xml |
+| G1-M03 | tests/gate1/test_pat_lifecycle_governance.py | gate1_pat_lifecycle_governance | gate1/pat-lifecycle/junit.xml |
+| G1-M04 | tests/gate1/test_approval_governance.py | gate1_approval_governance | gate1/approval-governance/junit.xml |
+| G1-C01 | tests/gate1/test_credential_resource_scope.py | gate1_credential_resource_scope | gate1/credential-resource-scope/junit.xml |
 
-The WP0 audit did not run the repository's full test suite. No test pass is claimed.
+Required aggregate outputs:
+- gate1/gate1-summary.json
+- gate1/verification-report.json
+- Module-specific verification-report.json
+- JUnit XML from actual executed tests
+- SHA-256 digest for each artifact and evidence manifest
 
-## 4. Required negative and boundary tests to add
+Evidence MUST bind repository ID/full name, source commit SHA, workflow run ID and attempt, module/control ID, requirement IDs, test IDs, policy domain and version, trace ID, test counts, status, artifact path and digest. Tokens, private keys, installation tokens and authorization headers are prohibited.
 
-These are architecture-derived negative, boundary, and approval requirements. They are not represented as cases present in the incomplete source matrix; the completed specification assigns detailed IDs TC-G1-10 through TC-G1-30:
+## 6. Existing evidence boundary
 
-| Proposed ID | Requirement | Expected result |
-|---|---|---|
-| G1-NEG-01 | Caller supplies forged `X-IPL-Credential-Principal` while verified context is absent | DENY; do not construct a principal from the header |
-| G1-NEG-02 | Verified principal issuer or audience is wrong | DENY |
-| G1-NEG-03 | Authentication evidence is stale or expired | DENY |
-| G1-NEG-04 | Principal is verified but not authorized for target owner/repository | DENY |
-| G1-NEG-05 | Credential metadata claims a scope that verified evidence does not support | DENY |
-| G1-NEG-06 | Unknown credential type, permission, or endpoint contract | DENY |
-| G1-NEG-07 | IPL returns DENY or ESCALATE | Assert secret resolver and GitHub executor are not called |
-| G1-NEG-08 | IPL returns MODIFY | Require narrowed request reconstruction and complete re-evaluation |
-| G1-NEG-09 | Token expiry header is malformed or cannot be parsed | DENY |
-| G1-NEG-10 | Near-expiry threshold boundary is exactly seven days | Verify the explicitly selected inclusive/exclusive policy boundary |
-| G1-NEG-11 | GitHub response reports a different repository identity | Reject response; do not advance state |
-| G1-NEG-12 | Audit evidence contains token/private-key material | Fail serialization/evidence validation |\n| G1-NEG-13 | Approval-gated operation has no approval evidence | DENY / pending approval; executor not called |\n| G1-NEG-14 | Approval is expired, revoked, malformed, or rejected | DENY |\n| G1-NEG-15 | Approver lacks authority for target repository/operation | DENY |\n| G1-NEG-16 | Approval is bound to another request digest or target | DENY |\n| G1-NEG-17 | Approval identifier is replayed | DENY and audit replay event |\n| G1-NEG-18 | Request changes after approval | Invalidate approval; require re-approval |\n| G1-NEG-19 | Non-approval-gated read-only operation | No HITL requirement; other gates still apply |
+The earlier PR #7 integration workflow runs verified generic governed CI and full regression for their recorded merge commit. Those runs did not execute the dedicated Gate 1 tests listed here. Therefore they are not Gate 1 runtime verification evidence. Every proposed Gate 1 test remains NOT_RUN until implementation and a matching workflow run exist.
 
-## 5. Requirement-to-evidence traceability
+## 7. Exit criteria
 
-| Requirement | Component / contract | Source test | Evidence expected |
-|---|---|---|---|
-| Principal from verified context only | ADR-001 §2.2; DECISION-CONTRACT §4 | Not visible in supplied matrix | Verifier unit tests + forged-header negative test |
-| App/User actor resolution | COMPONENT-SPECIFICATION G1-M01 | TC-G1-01, TC-G1-02 | Mocked verification result and actor assertion |
-| Invalid/revoked credential denied | G1-M01 | TC-G1-03 | Sanitized G1-M01 denial |
-| Classic PAT disabled | G1-M02 | TC-G1-04 | Policy decision and reason code |
-| Excessive scope denied | G1-M02 | TC-G1-05 | Permission-evidence test result |
-| Exact repository binding | G1-M02 | TC-G1-06, TC-G1-07 | Owner/repository match evidence |
-| Expiry required | G1-M03 | TC-G1-08 | Parsed expiry evidence or denial |
-| Near-expiry warning and audit | G1-M03 | TC-G1-09 | Warning decision plus non-secret audit record |\n| Approval authority and evidence binding | G1-M04 | TC-G1-19 through TC-G1-25 | Trusted approver identity, request-bound approval evidence, expiry/replay outcome |
-| No resolution before IPL ALLOW | ADR-001 §2.3; DECISION-CONTRACT §6 | Additional negative tests | Instrumented resolver/executor call counts |
-| Response validation before state advance | DECISION-CONTRACT §7 | Additional negative tests | Response-validation result and blocked transition |
+- [ ] Canonical map and all dependent documents use the same module/control IDs.
+- [ ] Every requirement has a test ID, expected result, stable reason code and evidence output.
+- [ ] GitHub Enterprise and IPL internal policy evidence are distinct.
+- [ ] PAT policy/lifecycle tests do not silently include GitHub App credential semantics.
+- [ ] G1-C01 covers resource binding for both PAT and GitHub App credential types.
+- [ ] JUnit and verification reports bind to the exact tested commit and workflow run.
+- [ ] Focused module tests and full regression pass; unimplemented tests remain NOT_RUN.
+- [ ] Independent review accepts the specification before runtime implementation acceptance.
 
-## 6. Exit criteria
-
-Gate 1 is not ready for implementation acceptance until:
-
-- [x] A completed Gate 1 specification baseline is versioned; missing source prose is transparently identified as reconstructed rather than verbatim recovered.
-- [ ] Every requirement has a stable ID and an explicit positive/negative test.
-- [ ] The trusted authentication-context verifier and evidence provenance are specified.
-- [ ] Credential type, permission, repository scope, and token-expiry evidence sources are defined.
-- [ ] IPL/Gateway ordering is proven with instrumented tests.
-- [ ] Tests cover all four Gate 1 modules and relevant failure boundaries.
-- [ ] JUnit and verification evidence are bound to the exact tested commit and workflow run.
-- [ ] Full regression passes or pre-existing failures are documented.
-
-**Current conclusion:** the nine visible source cases are retained in the completed specification and mapped to four modules: Identity Validation (G1-M01), PAT Access Restriction (G1-M02, including repository scope), PAT Lifecycle Governance (G1-M03), and Approval Governance (G1-M04). The added approval and negative/boundary cases are reconstructed requirements, not recovered source cases. Existing inspected tests provide partial adjacent coverage only. No Gate 1 test execution or full-regression result is claimed by this documentation-only change.
+**Current conclusion:** specification consolidation only. No Gate 1 runtime test pass or live Enterprise policy verification is claimed.
