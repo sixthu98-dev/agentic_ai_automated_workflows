@@ -14,7 +14,7 @@
 | Express application | Main application mounts request-scoped session middleware before SSO routes. |
 | Session persistence | Redis-backed Express session Store; production has no MemoryStore fallback. |
 | Login transaction store | Redis state digest keys, browser-session binding, expiry, and atomic Lua consume. |
-| Stateful orchestrator | Creates state and correlates every callback path before profile and identity resolution. |
+| Stateful orchestrator | Creates state and correlates each callback before profile and identity resolution. |
 | IPL | Denies unknown operations and validates the pre-authenticated transaction context. |
 | Tool Governance Gateway | Enforces pre-execution IPL ALLOW and post-execution WorkOS response validation. |
 | WorkOS adapter | Encapsulates pinned SDK standalone SSO methods. |
@@ -26,26 +26,36 @@
 
 The runtime requires explicit values for state TTL, idle/absolute session lifetimes, cookie Secure/SameSite, session secret, trusted SSO connection allowlist, organization-to-tenant mapping, Redis, and PostgreSQL.
 
-The example file contains local-development placeholders, not approved production values. Production requires HTTPS, Secure cookies, explicit reverse-proxy trust, highly available shared stores, least-privilege credentials, and an approved identity mapping/provisioning process.
+The example file contains local-development placeholders, not approved production values. Production requires HTTPS, Secure cookies, explicit reverse-proxy trust, shared stores, least-privilege credentials, and an approved identity mapping/provisioning process.
 
-Browser-supplied organization/connection values are not forwarded to WorkOS. Local identity auto-provisioning is disabled. Email/domain is not used as the identity key. Browser redirect is not routed through the Tool Governance Gateway; the server-side code exchange is governed. Session rotation occurs only after profile, organization, connection, and local identity validation.
+Browser-supplied organization/connection values are not forwarded to WorkOS. Local identity auto-provisioning is disabled. Email/domain is not used as the identity key. The browser redirect is not routed through the Tool Governance Gateway; the server-side code exchange is governed. Pre-authentication browser session persistence occurs before login state/redirect creation. The application session is rotated only after profile, organization, connection, and local identity validation.
 
-## Test coverage and limits
+## CI execution evidence
 
-The executable suite defines SSO-001 through SSO-020. Unit/in-process integration tests use a deterministic fake provider. Redis and PostgreSQL integration tests exercise the shared stores and persistence adapter when service URLs are set.
+- CI run: https://github.com/sixthu98-dev/agentic_ai_automated_workflows/actions/runs/48779136091
+- Tested commit: 09803bf9512aae12a29fd06e46e9ddc2992b1fb1
+- JUnit/provenance artifact: artifact 16518179825
+- Result: 26 total cases; 25 passed, 0 failed, 1 skipped.
+- SSO-001 through SSO-020: all 20 executed cases passed.
+- Redis multi-instance shared-session/state integration: passed.
+- PostgreSQL tenant-scoped identity/permission/audit integration: passed.
+- JavaScript syntax validation and database migration: passed.
+- Provenance records exact repository, branch, commit, Node runtime, SDK version, test specification, and result.
 
-COMPAT-001/002 and SEC-CONFIG-001/SEC-LOG-001 have automated checks. COMPAT-003 is explicitly skipped until a reviewed package-lock.json is committed.
+## Outstanding acceptance conditions
 
-No real WorkOS staging E2E is run by this workflow. A WorkOS Test Organization, registered callback, and protected staging secrets are required before claiming live provider E2E.
+- COMPAT-003 was skipped because package-lock.json is not committed. CI used npm install, not npm ci; reproducible clean-install acceptance is outstanding.
+- Live WorkOS Test Organization staging E2E has NOT RUN. CI uses deterministic fake WorkOS responses for SSO route tests; it does not prove a real customer IdP connection.
+- Independent technical review of runtime enforcement is NOT RECORDED.
+- Production configuration, operational monitoring, store HA/TLS, and deployment readiness are NOT ACCEPTED.
 
-## Acceptance status
+## Current status
 
 - Runtime source: IMPLEMENTED ON FEATURE BRANCH.
-- SSO-001..SSO-020 tests: AUTHORED; execution must be verified by CI.
-- Shared-store integration: AUTHORED; CI must show Redis/PostgreSQL cases executed, not skipped.
-- Staging WorkOS E2E: NOT RUN.
-- Committed npm lockfile: NOT PRESENT; reproducible dependency graph not accepted.
-- Gate B: NOT ACCEPTED pending test execution, mandatory assertions, and staging E2E review.
-- Gate C: NOT ACCEPTED pending CI run, JUnit/artifact inspection, committed lockfile, and provenance review.
+- Executable SSO test cases: 20/20 PASS in the recorded CI run.
+- Overall executable suite: 25 PASS / 0 FAIL / 1 SKIP.
+- Gate A: PASS — specification baseline unchanged.
+- Gate B: NOT ACCEPTED — real WorkOS staging E2E and independent review remain outstanding.
+- Gate C: PARTIAL — CI execution and evidence passed; lockfile/COMPAT-003 reproducibility condition remains outstanding.
 - Independent acceptance: NOT ACCEPTED.
 - Production readiness: NOT ESTABLISHED.
