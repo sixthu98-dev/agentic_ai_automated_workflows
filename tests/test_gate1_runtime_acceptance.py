@@ -39,7 +39,7 @@ def metadata():
 
 
 @pytest.fixture
-def request():
+def credential_request():
     return CredentialRequest(
         endpoint_id="repo.contents.read",
         actor_identity="verified-operator",
@@ -88,11 +88,11 @@ class RecordingSecretStore:
         return self.value
 
 
-def test_verified_matching_request_resolves_secret_once(provider, request, metadata, evidence):
+def test_verified_matching_request_resolves_secret_once(provider, credential_request, metadata, evidence):
     store = RecordingSecretStore()
     adapter = GitHubCredentialProvider(secret_store=store, policy=provider)
 
-    result = adapter.resolve(request=request, metadata=metadata, evidence=evidence)
+    result = adapter.resolve(request=credential_request, metadata=metadata, evidence=evidence)
 
     assert result == b"opaque-test-secret"
     assert store.calls == [metadata.credential_id]
@@ -108,7 +108,7 @@ def test_verified_matching_request_resolves_secret_once(provider, request, metad
     ],
 )
 def test_denied_evidence_never_reaches_secret_store(
-    provider, request, metadata, evidence, evidence_change, reason
+    provider, credential_request, metadata, evidence, evidence_change, reason
 ):
     values = {
         "verified": evidence.verified,
@@ -135,13 +135,13 @@ def test_denied_evidence_never_reaches_secret_store(
 
 
 def test_wrong_endpoint_path_never_reaches_secret_store(
-    provider, request, metadata, evidence
+    provider, credential_request, metadata, evidence
 ):
     from dataclasses import replace
 
     store = RecordingSecretStore()
     adapter = GitHubCredentialProvider(secret_store=store, policy=provider)
-    tampered = replace(request, path_or_operation=f"/repos/{REPOSITORY}/git/refs")
+    tampered = replace(credential_request, path_or_operation=f"/repos/{REPOSITORY}/git/refs")
 
     with pytest.raises(PermissionError):
         adapter.resolve(request=tampered, metadata=metadata, evidence=evidence)
@@ -150,7 +150,7 @@ def test_wrong_endpoint_path_never_reaches_secret_store(
 
 
 def test_credential_metadata_scope_mismatch_never_reaches_secret_store(
-    provider, request, evidence
+    provider, credential_request, evidence
 ):
     metadata = CredentialMetadata(
         credential_id="wrong-scope",
