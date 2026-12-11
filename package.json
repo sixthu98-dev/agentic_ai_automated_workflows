@@ -12,7 +12,7 @@
     "test": "node --test test/*.test.js",
     "test:ci": "node -e \"require('node:fs').mkdirSync('artifacts/test-evidence',{recursive:true})\" && node --test --test-reporter=junit --test-reporter-destination=artifacts/test-evidence/junit.xml test/*.test.js",
     "evidence:metadata": "node scripts/write-evidence.js",
-    "test:staging-e2e": "node --test --test-reporter=junit --test-reporter-destination=artifacts/test-evidence/staging-e2e.junit.xml test/staging/workos-sso.e2e.test.js"
+    "test:staging-e2e": "node -e \"require('node:fs').mkdirSync('artifacts/test-evidence',{recursive:true})\" && node --test --test-reporter=junit --test-reporter-destination=artifacts/test-evidence/staging-e2e.junit.xml test/staging/workos-sso.e2e.test.js"
   },
   "dependencies": {
     "@workos-inc/node": "12.4.1",
