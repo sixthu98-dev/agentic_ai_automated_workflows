@@ -8,7 +8,7 @@
 - **Architecture baseline:** `ADR-001-gate-1-architecture.md`, `COMPONENT-SPECIFICATION.md`, and `DECISION-CONTRACT.md`
 - **Traceability:** `TEST-TRACEABILITY-MATRIX.md`
 
-> **Source restoration note:** The Library source supplied for this task contained a literal `<!-- ... existing code ... -->` placeholder followed by two token-lifecycle requirements and nine test cases. The missing prose could not be recovered from that source. This version therefore preserves all nine visible test scenarios and completes the specification using the Gate 1 architecture decisions and requirements established in the associated repository work. Reconstructed requirements are identified as normative specification content; they are not represented as verbatim recovered source text.
+> **Source restoration note:** The Library source supplied for this task contained an HTML comment placeholder followed by two token-lifecycle requirements and nine test cases. The missing prose could not be recovered from that source. This version therefore preserves all nine visible test scenarios and completes the specification using the Gate 1 architecture decisions and requirements established in the associated repository work. Reconstructed requirements are identified as normative specification content; they are not represented as verbatim recovered source text.
 
 ## 1. Purpose
 
