@@ -126,7 +126,7 @@ def test_denied_evidence_never_reaches_secret_store(
 
     with pytest.raises(PermissionError):
         adapter.resolve(
-            request=request,
+            request=credential_request,
             metadata=metadata,
             evidence=CredentialEvidence(**values),
         )
@@ -163,7 +163,7 @@ def test_credential_metadata_scope_mismatch_never_reaches_secret_store(
     adapter = GitHubCredentialProvider(secret_store=store, policy=provider)
 
     with pytest.raises(PermissionError):
-        adapter.resolve(request=request, metadata=metadata, evidence=evidence)
+        adapter.resolve(request=credential_request, metadata=metadata, evidence=evidence)
 
     assert store.calls == []
 
