@@ -6,8 +6,10 @@ on:
       - feat/github-app-governed-api-20261211
     paths:
       - "src/github_app_governance.py"
+      - "src/__init__.py"
       - "tests/test_github_app_governance.py"
       - "requirements-github-app.txt"
+      - "requirements-ci.txt"
       - ".github/workflows/github-app-governed-api.yml"
       - "docs/architecture/github-app-authentication-governed-api-execution.md"
   pull_request:
