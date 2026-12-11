@@ -23,7 +23,7 @@ class GitHubOperationOrchestrator:
         self._gateway = gateway
 
     def execute(
-        self, request: GitHubOperationRequest, *, expected_state_version: int
+        self, request: GitHubOperationRequest, *, expected_state_version: int = 0
     ) -> GatewayExecutionResult:
         if isinstance(expected_state_version, bool) or expected_state_version < 0:
             raise ValueError("expected_state_version must be a non-negative integer")
