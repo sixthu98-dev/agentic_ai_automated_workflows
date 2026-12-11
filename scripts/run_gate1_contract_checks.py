@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]; OUT=ROOT/"artifacts/test-evidence/gate
 SUITES=[
  ("gate1-identity-validation","G1-M01","tests/gate1/test_identity_validation.py",["TC-G1-01","TC-G1-02","TC-G1-03","TC-G1-10","TC-G1-11","TC-G1-12"]),
  ("gate1-pat-access-restriction","G1-M02","tests/gate1/test_pat_access_restriction.py",["TC-G1-04","TC-G1-05"]+[f"TC-G1-{n}" for n in range(31,43)]),
- ("gate1-pat-lifecycle-governance","G1-M03","tests/gate1/test_pat_lifecycle_governance.py",[f"TC-G1-{n}" for n in [8,9,16,17,18,51,52,53,54,55,56,57,58]]),
+ ("gate1-pat-lifecycle-governance","G1-M03","tests/gate1/test_pat_lifecycle_governance.py",[f"TC-G1-{n:02d}" for n in [8,9,16,17,18,51,52,53,54,55,56,57,58]]),
  ("gate1-approval-governance","G1-M04","tests/gate1/test_approval_governance.py",[f"TC-G1-{n}" for n in list(range(19,26))+list(range(43,51))]),
  ("gate1-credential-resource-scope","G1-C01","tests/gate1/test_credential_resource_scope.py",["TC-G1-06","TC-G1-07","TC-G1-13","TC-G1-14","TC-G1-15"]),
  ("gate1-execution-boundary","Cross-module","tests/gate1/test_governance_execution_boundary.py",[f"TC-G1-{n}" for n in range(26,31)]),
@@ -33,8 +33,19 @@ def main():
   results.append(item); print(proc.stdout); print(proc.stderr,file=sys.stderr) if proc.stderr else None
  docs=OUT/"documentation-validation.json"
  docs_state=json.loads(docs.read_text()).get("status") if docs.is_file() else "MISSING"
- ok=docs_state=="PASS" and all(x["status"]=="PASS" for x in results)
- summary={**common,"status":"PASS" if ok else "FAIL","documentation_status":docs_state,"suites":results,"totals":{k:sum(x[k] for x in results) for k in ("tests","failures","errors","skipped")}}
+ expected_ids=[f"TC-G1-{n:02d}" for n in range(1,63)]
+ covered_ids=[test_id for result in results for test_id in result["covered_test_ids"]]
+ covered_set=set(covered_ids)
+ duplicates=sorted({item for item in covered_ids if covered_ids.count(item)>1})
+ missing=sorted(set(expected_ids)-covered_set)
+ unknown=sorted(covered_set-set(expected_ids))
+ coverage={"status":"PASS" if not missing and not unknown and not duplicates else "FAIL",
+           "expected_count":len(expected_ids),"covered_count":len(covered_set),
+           "missing_test_ids":missing,"unknown_test_ids":unknown,"duplicate_test_ids":duplicates}
+ ok=docs_state=="PASS" and coverage["status"]=="PASS" and all(x["status"]=="PASS" for x in results)
+ summary={**common,"status":"PASS" if ok else "FAIL","documentation_status":docs_state,
+          "test_id_coverage":coverage,"suites":results,
+          "totals":{k:sum(x[k] for x in results) for k in ("tests","failures","errors","skipped")}}
  sp=OUT/"gate1-summary.json"; sp.write_text(json.dumps(summary,indent=2,sort_keys=True)+"\n")
  hashes={str(p.relative_to(OUT)):digest(p) for p in sorted(OUT.rglob("*")) if p.is_file() and p.name!="verification-report.json"}
  report={**common,"status":"PASS" if ok else "FAIL","gate1_summary_sha256":digest(sp),"artifact_sha256":hashes,"reason_code_registry":"CANONICAL-MODULE-MAP.md@1.1.0","policy_domains":["GITHUB_ENTERPRISE","IPL_INTERNAL","CROSS_CUTTING"],"evidence_classification":"SPECIFICATION_REFERENCE_CONTRACT_TESTS_NOT_PRODUCTION_RUNTIME_ACCEPTANCE"}

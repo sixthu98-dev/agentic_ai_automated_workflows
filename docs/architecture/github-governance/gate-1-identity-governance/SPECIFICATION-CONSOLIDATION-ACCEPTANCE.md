@@ -211,3 +211,8 @@ This is a specification and reference-contract acceptance baseline. The added CI
 - [ ] The reference-contract suite covers TC-G1-01 through TC-G1-62 using synthetic fixtures.
 - [ ] Any row not executed is explicitly NOT_RUN and cannot be represented as PASS.
 - [ ] These reference tests remain separate from production runtime integration acceptance.
+
+### AC-22 — Canonical Test ID serialization
+- [ ] Test IDs use the exact zero-padded canonical format `TC-G1-01` through `TC-G1-62`.
+- [ ] CI fails when an ID is missing, duplicated, or outside the canonical range.
+- [ ] Verification reports include expected/covered counts plus missing, duplicate, and unknown ID arrays.
