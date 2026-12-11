@@ -3,6 +3,7 @@
 - Architecture: ARD-SSO-001 v1.0.1
 - Test baseline: TST-SSO-001 v1.0.0
 - Runtime branch: feat/workos-sso-runtime-acceptance-20261211
+- Verified runtime commit: 95ab75dbb86eea58e58df93ef7dfae8f49cdf853
 - Runtime: Node.js 22.16.0
 - SDK: @workos-inc/node 12.4.1
 - Browser test driver: Playwright 1.65.2
@@ -32,11 +33,13 @@ Browser-supplied organization/connection values are not forwarded to WorkOS. Loc
 
 The pending-link table records unlinked external profile references for controlled review. A production admin approval workflow is not yet implemented. The E2E test performs a database fixture link in an ephemeral CI database only; that is not production approval evidence.
 
-## Reproducible CI evidence
+## Final CI evidence for the current runtime branch head
 
-- Verified CI run: https://github.com/sixthu98-dev/agentic_ai_automated_workflows/actions/runs/48780868087
-- Verified commit: 8d2d23d8614459bdaf04753726120067dc7d6f29
-- JUnit/provenance artifact: 16520358845
+- Feature-branch workflow run: https://github.com/sixthu98-dev/agentic_ai_automated_workflows/actions/runs/48781748646
+- PR verification run: https://github.com/sixthu98-dev/agentic_ai_automated_workflows/actions/runs/48781756112
+- Tested feature commit: 95ab75dbb86eea58e58df93ef7dfae8f49cdf853
+- Feature-branch JUnit/provenance artifact: 16522155447
+- PR JUnit/provenance artifact: 16521086828
 - JUnit result: 30 total test cases; 30 passed; 0 failed; 0 skipped.
 - COMPAT-001/002/003: PASS.
 - SEC-CONFIG-001/002 and SEC-LOG-001: PASS.
@@ -48,7 +51,7 @@ The pending-link table records unlinked external profile references for controll
 - Clean npm ci, JavaScript syntax validation, and PostgreSQL migration: PASS.
 - Provenance binds repository, branch, exact commit SHA, Node runtime, SDK version, test specification, and result.
 
-The subsequent latest runtime change makes /readyz fail closed when no readiness callback is configured. CI must be rerun against the final documentation/implementation commit before this newer commit is called fully verified.
+The feature-branch provenance metadata records repository sixthu98-dev/agentic_ai_automated_workflows, branch feat/workos-sso-runtime-acceptance-20261211, commit 95ab75dbb86eea58e58df93ef7dfae8f49cdf853, Node 22.16.0, SDK 12.4.1, test specification TST-SSO-001 v1.0.0, and result success.
 
 ## Staging E2E status
 
@@ -63,6 +66,6 @@ The live workflow requires the workos-sso-staging GitHub Environment secrets and
 
 - Gate A: PASS — specification baseline remains unchanged.
 - Gate B: NOT ACCEPTED — real staging Test IdP E2E and independent reviewer approval remain outstanding.
-- Gate C: PASS at commit 8d2d23d... — committed lockfile, npm ci, 30/30 JUnit tests and provenance; rerun the final changed commit before release.
+- Gate C: PASS — committed lockfile, clean npm ci, 30/30 JUnit tests, integration evidence, and commit-bound provenance are verified for the current runtime code.
 - Independent Acceptance: NOT RECORDED — separate qualified reviewer required.
 - Production Readiness: NOT ESTABLISHED — see the production readiness checklist for remaining infrastructure, security, operational, and approval blockers.
