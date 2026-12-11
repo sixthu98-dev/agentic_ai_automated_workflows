@@ -8,7 +8,7 @@
 
 ## 1. Source integrity note
 
-The uploaded source currently available for review contains an `<!-- ... existing code ... -->` placeholder, a short token-expiry/audit requirement excerpt, and the nine-case matrix below. It does not expose the full preceding specification. This matrix therefore preserves the visible test cases and does not claim complete source coverage.
+The Library source supplied for restoration contained an HTML comment placeholder, two visible token-expiry/audit requirements, and nine test cases. The missing prose was not recoverable from that source. The completed v1.0.0 specification preserves all nine visible scenarios and reconstructs the missing normative requirements from the Gate 1 architecture decisions and the four-module direction. Reconstructed requirements are explicitly distinguished from verbatim source content.
 
 ## 2. Source test-case mapping
 
@@ -36,7 +36,7 @@ The WP0 audit did not run the repository's full test suite. No test pass is clai
 
 ## 4. Required negative and boundary tests to add
 
-These are architecture-derived test requirements, not additional test cases claimed to exist in the uploaded source:
+These are architecture-derived negative, boundary, and approval requirements. They are not represented as cases present in the incomplete source matrix; the completed specification assigns detailed IDs TC-G1-10 through TC-G1-30:
 
 | Proposed ID | Requirement | Expected result |
 |---|---|---|
@@ -51,7 +51,7 @@ These are architecture-derived test requirements, not additional test cases clai
 | G1-NEG-09 | Token expiry header is malformed or cannot be parsed | DENY |
 | G1-NEG-10 | Near-expiry threshold boundary is exactly seven days | Verify the explicitly selected inclusive/exclusive policy boundary |
 | G1-NEG-11 | GitHub response reports a different repository identity | Reject response; do not advance state |
-| G1-NEG-12 | Audit evidence contains token/private-key material | Fail serialization/evidence validation |
+| G1-NEG-12 | Audit evidence contains token/private-key material | Fail serialization/evidence validation |\n| G1-NEG-13 | Approval-gated operation has no approval evidence | DENY / pending approval; executor not called |\n| G1-NEG-14 | Approval is expired, revoked, malformed, or rejected | DENY |\n| G1-NEG-15 | Approver lacks authority for target repository/operation | DENY |\n| G1-NEG-16 | Approval is bound to another request digest or target | DENY |\n| G1-NEG-17 | Approval identifier is replayed | DENY and audit replay event |\n| G1-NEG-18 | Request changes after approval | Invalidate approval; require re-approval |\n| G1-NEG-19 | Non-approval-gated read-only operation | No HITL requirement; other gates still apply |
 
 ## 5. Requirement-to-evidence traceability
 
@@ -62,9 +62,9 @@ These are architecture-derived test requirements, not additional test cases clai
 | Invalid/revoked credential denied | G1-M01 | TC-G1-03 | Sanitized G1-M01 denial |
 | Classic PAT disabled | G1-M02 | TC-G1-04 | Policy decision and reason code |
 | Excessive scope denied | G1-M02 | TC-G1-05 | Permission-evidence test result |
-| Exact repository binding | G1-M03 | TC-G1-06, TC-G1-07 | Owner/repository match evidence |
-| Expiry required | G1-M04 | TC-G1-08 | Parsed expiry evidence or denial |
-| Near-expiry warning and audit | G1-M04 | TC-G1-09 | Warning decision plus non-secret audit record |
+| Exact repository binding | G1-M02 | TC-G1-06, TC-G1-07 | Owner/repository match evidence |
+| Expiry required | G1-M03 | TC-G1-08 | Parsed expiry evidence or denial |
+| Near-expiry warning and audit | G1-M03 | TC-G1-09 | Warning decision plus non-secret audit record |\n| Approval authority and evidence binding | G1-M04 | TC-G1-19 through TC-G1-25 | Trusted approver identity, request-bound approval evidence, expiry/replay outcome |
 | No resolution before IPL ALLOW | ADR-001 §2.3; DECISION-CONTRACT §6 | Additional negative tests | Instrumented resolver/executor call counts |
 | Response validation before state advance | DECISION-CONTRACT §7 | Additional negative tests | Response-validation result and blocked transition |
 
