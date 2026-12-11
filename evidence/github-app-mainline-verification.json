@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0.0",
+  "repository": "sixthu98-dev/agentic_ai_automated_workflows",
+  "baseline_branch": "main",
+  "baseline_commit_sha": "f06a4f59e3fe986308d1097dbd411e706b8a3952",
+  "source_pull_request": 12,
+  "source_feature_commit_sha": "40deaa9a42a3ec2ea781a2384cfce9fcdb32f921",
+  "post_merge_ci": {
+    "run_id": 48792966881,
+    "conclusion": "SUCCESS",
+    "scope": "Generic repository CI; not independent acceptance or production runtime evidence",
+    "url": "https://github.com/sixthu98-dev/agentic_ai_automated_workflows/actions/runs/48792966881"
+  },
+  "independent_acceptance": {
+    "status": "NOT_RECORDED",
+    "reviewer_login": null,
+    "reviewed_commit_sha": null,
+    "github_review_url": null,
+    "decision": null,
+    "reviewed_at": null,
+    "findings": []
+  },
+  "production_readiness": {
+    "status": "NOT_ESTABLISHED",
+    "release_id": null,
+    "evidence_controls": {
+      "PR-01": "NOT_EVIDENCED",
+      "PR-02": "NOT_EVIDENCED",
+      "PR-03": "NOT_EVIDENCED",
+      "PR-04": "NOT_EVIDENCED",
+      "PR-05": "NOT_EVIDENCED",
+      "PR-06": "NOT_EVIDENCED",
+      "PR-07": "NOT_EVIDENCED",
+      "PR-08": "NOT_EVIDENCED",
+      "PR-09": "NOT_EVIDENCED",
+      "PR-10": "NOT_EVIDENCED",
+      "PR-11": "NOT_EVIDENCED",
+      "PR-12": "NOT_EVIDENCED",
+      "PR-13": "NOT_EVIDENCED",
+      "PR-14": "NOT_EVIDENCED"
+    },
+    "signoffs": []
+  },
+  "release_decision": "BLOCKED"
+}
