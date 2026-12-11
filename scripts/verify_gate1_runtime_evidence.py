@@ -14,7 +14,7 @@ def main() -> int:
     evidence_dir = Path(os.environ.get(
         "GATE1_RUNTIME_EVIDENCE_DIR", "artifacts/gate1-runtime"
     ))
-    junit_path = evidence_dir / "runtime-component-junit.xml"
+    junit_path = evidence_dir / "junit.xml"
     if len(expected_sha) != 40 or any(
         char not in "0123456789abcdef" for char in expected_sha.lower()
     ):
