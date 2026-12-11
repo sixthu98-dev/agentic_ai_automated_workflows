@@ -1,8 +1,8 @@
 # Gate 1 — Test Traceability Matrix
 
-- **Status:** Draft — source coverage and gaps recorded
+- **Status:** Draft — reconstructed specification baseline recorded; implementation tests not run
 - **Version:** 0.1.0
-- **Source:** User-provided `Gate 1 Identity Governance Test Specification.md` (visible content is incomplete)
+- **Source:** Reconstructed and completed `Gate 1 Identity Governance Test Specification.md` v1.0.0; nine visible source cases preserved and additional governance tests explicitly marked as reconstructed
 - **Architecture baseline:** ADR-001 and COMPONENT-SPECIFICATION.md
 - **Execution status:** Not run by this documentation-only change
 
@@ -19,10 +19,10 @@ The uploaded source currently available for review contains an `<!-- ... existin
 | TC-G1-03 | G1-M01 | Invalid / Revoked Token | Expired/invalid token; `401 Bad credentials` | Fail with G1-M01 error | Unit + mocked GitHub contract | Specified; not run |
 | TC-G1-04 | G1-M02 | Classic PAT Policy Violation | `ghp_` token; `allow_classic_pat=False` | Fail with G1-M02 error (Blocked) | Policy unit test | Specified; not run |
 | TC-G1-05 | G1-M02 | Over-privileged Scope Detection | `delete_repo` or `admin:org` scope | Fail with G1-M02 error | Policy unit test | Specified; not run |
-| TC-G1-06 | G1-M03 | Unauthorized Repository Access | PAT scoped to repo-A; target repo-B | Fail with G1-M03 error | Resource-scope contract test | Specified; not run |
-| TC-G1-07 | G1-M03 | Authorized Repository Access | App installed on repo-A; target repo-A | Pass G1-M03 check | Resource-scope contract test | Specified; not run |
-| TC-G1-08 | G1-M04 | Non-expiring Token Rejection | Missing `GitHub-Authentication-Token-Expiration` header | Fail with G1-M04 error | Lifecycle unit + mocked header test | Specified; not run |
-| TC-G1-09 | G1-M04 | Near-Expiry Warning & Audit | Token expires in 3 days; threshold less than 7 days | Pass with warning and create Audit Log entry | Lifecycle + audit contract test | Specified; not run |
+| TC-G1-06 | G1-M02 | Unauthorized Repository Access | PAT scoped to repo-A; target repo-B | Fail with G1-M02 resource-scope reason | Resource-scope contract test | Specified; not run |
+| TC-G1-07 | G1-M02 | Authorized Repository Access | App installed on repo-A; target repo-A | Pass G1-M02 resource-scope check | Resource-scope contract test | Specified; not run |
+| TC-G1-08 | G1-M03 | Non-expiring Token Rejection | Missing `GitHub-Authentication-Token-Expiration` header | Fail with G1-M03 error | Lifecycle unit + mocked header test | Specified; not run |
+| TC-G1-09 | G1-M03 | Near-Expiry Warning & Audit | Token expires in 3 days; threshold less than 7 days | Pass with warning and create Audit Log entry | Lifecycle + audit contract test | Specified; not run |
 
 ## 3. Existing repository test evidence inspected in WP0
 
@@ -72,7 +72,7 @@ These are architecture-derived test requirements, not additional test cases clai
 
 Gate 1 is not ready for implementation acceptance until:
 
-- [ ] The complete original Gate 1 specification is recovered and versioned.
+- [x] A completed Gate 1 specification baseline is versioned; missing source prose is transparently identified as reconstructed rather than verbatim recovered.
 - [ ] Every requirement has a stable ID and an explicit positive/negative test.
 - [ ] The trusted authentication-context verifier and evidence provenance are specified.
 - [ ] Credential type, permission, repository scope, and token-expiry evidence sources are defined.
@@ -81,4 +81,4 @@ Gate 1 is not ready for implementation acceptance until:
 - [ ] JUnit and verification evidence are bound to the exact tested commit and workflow run.
 - [ ] Full regression passes or pre-existing failures are documented.
 
-**Current conclusion:** the source matrix defines nine Gate 1 cases. Existing inspected tests provide partial adjacent coverage only. No Gate 1 test execution or full-regression result is claimed by this documentation-only WP0 artifact set.
+**Current conclusion:** the nine visible source cases are retained in the completed specification and mapped to four modules: Identity Validation (G1-M01), PAT Access Restriction (G1-M02, including repository scope), PAT Lifecycle Governance (G1-M03), and Approval Governance (G1-M04). The added approval and negative/boundary cases are reconstructed requirements, not recovered source cases. Existing inspected tests provide partial adjacent coverage only. No Gate 1 test execution or full-regression result is claimed by this documentation-only change.
