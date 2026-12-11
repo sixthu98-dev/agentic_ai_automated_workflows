@@ -141,13 +141,19 @@ CALLBACK PARAMETER VALIDATION
 ATOMIC STATE CONSUMPTION
           |
           v
-HANDLE PROVIDER ERROR OR CONTINUE
-          |
-          v
-IPL GOVERNANCE DECISION
-          |
-          v
-TOOL GOVERNANCE GATEWAY
+      CALLBACK RESULT
+        /       \\
+       v         v
+PROVIDER ERROR  SUCCESS
+       |         |
+       v         v
+SAFE ERROR /   REQUIRE CODE
+AUDIT; STOP       |
+                 v
+        IPL GOVERNANCE DECISION
+                 |
+                 v
+        TOOL GOVERNANCE GATEWAY
   - actor and tenant context
   - operation and scope validation
   - input validation
@@ -257,6 +263,7 @@ Validate the WorkOS profile's `organizationId` against a trusted server-side org
 - The expected organization is derived from trusted server-side login transaction/configuration, not from an untrusted callback or browser parameter.
 - An organization mismatch is rejected before local identity resolution and session creation.
 - An unknown organization mapping is rejected or sent to an explicitly controlled provisioning workflow.
+- Local identity mapping uses a stable provider-issued subject/profile identifier scoped by provider and validated organization; email address/domain alone is not used as the identity key.
 - Email domain alone is not treated as sufficient evidence for identity linking or tenant assignment.
 
 ### AUTH-06 — Secure Session Lifecycle
@@ -347,26 +354,6 @@ The following test cases define the minimum runtime verification baseline.
 | SSO-019 | Invalid or malformed WorkOS profile | Response rejected before local identity/session creation. |
 | SSO-020 | Unauthorized business resource access | Authentication may remain valid, but resource authorization is denied. |
 
-### 6.4 Requirement-to-Test Traceability
-
-The companion Runtime Test Specification provides execution details. The minimum traceability mapping is:
-
-| Requirement | Primary test coverage |
-|---|---|
-| AUTH-01 — Session middleware placement | SSO-007, SSO-016, SSO-018 |
-| AUTH-02 — Request-scoped session isolation | SSO-007, SSO-018 |
-| AUTH-03 — Secure state generation | SSO-001, SSO-005, SSO-014 |
-| AUTH-04 — State validation and single-use consumption | SSO-005, SSO-014, SSO-016 |
-| AUTH-05 — Organization validation | SSO-006, SSO-015, SSO-019 |
-| AUTH-06 — Session lifecycle | SSO-010, SSO-013, SSO-016 |
-| AUTH-07 — SDK/runtime compatibility | SSO-001, SSO-011, SSO-012; plus CI dependency/runtime evidence |
-| AUTH-08 — Session persistence/failure handling | SSO-017, SSO-018 |
-| AUTH-09 — Provider allowlist | SSO-002 |
-| AUTH-10 — Callback/error handling | SSO-003, SSO-004, SSO-011, SSO-019 |
-| Protected-resource authentication/authorization boundary | SSO-008, SSO-009, SSO-020 |
-
-A single test may support multiple requirements, but each requirement must have at least one positive or negative assertion appropriate to its security objective. The companion test specification defines the setup, execution, assertion, test level, and required evidence for each test ID.
-
 ### 6.1 Unit Tests
 
 At minimum, unit-test the following independently:
@@ -410,6 +397,26 @@ Use a real WorkOS Test Organization and a separately configured staging applicat
 - Logout and session invalidation.
 
 WorkOS AuthKit Emulator capabilities must not be assumed to cover all standalone SSO API operations. Verify the current feature compatibility for each test before using the emulator as evidence. Retain real staging tests for integration boundaries not covered by the emulator.
+
+### 6.4 Requirement-to-Test Traceability
+
+The companion Runtime Test Specification provides execution details. The minimum traceability mapping is:
+
+| Requirement | Primary test coverage |
+|---|---|
+| AUTH-01 — Session middleware placement | SSO-007, SSO-016, SSO-018 |
+| AUTH-02 — Request-scoped session isolation | SSO-007, SSO-018 |
+| AUTH-03 — Secure state generation | SSO-001, SSO-005, SSO-014 |
+| AUTH-04 — State validation and single-use consumption | SSO-005, SSO-014, SSO-016 |
+| AUTH-05 — Organization validation | SSO-006, SSO-015, SSO-019 |
+| AUTH-06 — Session lifecycle | SSO-010, SSO-013, SSO-016 |
+| AUTH-07 — SDK/runtime compatibility | SSO-001, SSO-011, SSO-012; COMPAT-001, COMPAT-002, COMPAT-003; plus CI dependency/runtime evidence |
+| AUTH-08 — Session persistence/failure handling | SSO-017, SSO-018 |
+| AUTH-09 — Provider allowlist | SSO-002 |
+| AUTH-10 — Callback/error handling | SSO-003, SSO-004, SSO-011, SSO-019 |
+| Protected-resource authentication/authorization boundary | SSO-008, SSO-009, SSO-020 |
+
+A single test may support multiple requirements, but each requirement must have at least one positive or negative assertion appropriate to its security objective. The companion test specification defines the setup, execution, assertion, test level, and required evidence for each test ID.
 
 ## 7. Failure and Security Handling
 
