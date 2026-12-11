@@ -161,3 +161,47 @@ UNKNOWN, NOT_RUN, and BLOCKED are never equivalent to PASS.
 ## 7. Current status
 
 This is a specification-only acceptance baseline. The existing CI runs associated with the earlier documentation integration did not execute these dedicated Gate 1 test modules. No Gate 1 runtime test pass, live GitHub Enterprise policy verification, or runtime implementation acceptance is claimed.
+## 8. Version 1.1.0 correction acceptance criteria
+
+### AC-14 — Enterprise PAT access policy
+- [ ] Fine-grained and Classic PAT access settings are evaluated independently.
+- [ ] Enterprise `ALLOW_ORGS_CONFIGURE`, `RESTRICT`, and `ALLOW` have explicit expected outcomes.
+- [ ] Organization override is honored only in delegated mode.
+- [ ] Public-resource exception has dedicated tests and does not bypass permission/IPL/resource checks.
+- [ ] Policy verification timeout and unknown private-resource policy fail closed.
+
+### AC-15 — Approval governance
+- [ ] Fine-grained PAT Enterprise `ALLOW_ORGS_TO_CONFIGURE`, `REQUIRE_APPROVAL`, and `DISABLE_APPROVAL` are tested.
+- [ ] Delegated Organization `REQUIRE_ADMIN_APPROVAL` and `DO_NOT_REQUIRE_APPROVAL` are tested.
+- [ ] Public-resource read and Organization-owner auto-approval exceptions are tested.
+- [ ] Classic PAT approval is NOT_APPLICABLE and access restriction remains active.
+
+### AC-16 — Lifecycle separation
+- [ ] Fine-grained PAT default 366-day maximum and stricter configured lifetime are tested.
+- [ ] Classic PAT no-default-expiry and configured Enterprise maximum are tested separately.
+- [ ] IPL maximum age is an independent policy assertion.
+- [ ] App token expires_at uses its type-specific adapter and never PAT expiry headers.
+
+### AC-17 — Evidence schema
+- [ ] CredentialMetadata, CredentialEvidence, AuthorizationDecision, GitHubPatApprovalEvidence, IplOperationApprovalEvidence, GitHubPatAccessPolicyEvidence, PatLifecycleEvidence, and AppInstallationTokenLifecycleEvidence have JSON Schema definitions.
+- [ ] module_id/control_id fields are explicit and exactly one is non-null.
+- [ ] Policy domain, reason code, policy version, request digest, principal/resource refs, trace ID, source ref, and timestamp are required as defined.
+- [ ] GitHub PAT approval evidence cannot substitute for IPL operation approval.
+- [ ] CI validates schemas and JSON examples.
+
+### AC-18 — Complete test traceability
+- [ ] Matrix includes policy_domain, reason_code, expected_outcome, and evidence_reference.
+- [ ] TC-G1-01 through TC-G1-62 each have a stable row.
+- [ ] Every matrix reason code is registered in the canonical map and Decision Contract.
+
+### AC-19 — Documentation and contract CI
+- [ ] Markdown lint checks fenced blocks, table shape, and literal escaped-newline defects.
+- [ ] JSON Schema and example records are validated.
+- [ ] Cross-document module, test-ID, reason-code, and schema references are checked.
+- [ ] Evidence binds source SHA, PR head SHA, workflow run/attempt, JUnit results, and SHA-256 digests.
+
+### AC-20 — Test-suite scope
+- [ ] G1-M01..G1-M04 and G1-C01 have separate executable specification-reference test modules.
+- [ ] Tests use deterministic fake data and no live credentials.
+- [ ] Reference-contract PASS is not represented as production runtime acceptance.
+- [ ] Runtime Acceptance remains blocked until production Gate 1 integration and instrumented resolver/executor tests exist.

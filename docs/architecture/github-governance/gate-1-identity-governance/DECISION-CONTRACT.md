@@ -288,3 +288,43 @@ A WARN outcome such as near-expiry is not a permission grant. Access may proceed
 GitHub App installation-token expiry MUST be validated by its type-specific adapter using expires_at; the PAT expiry header is not an App token contract. Classic PAT GitHub approval is NOT_APPLICABLE. External and internal policy outcomes remain separate evidence records.
 
 Every decision/evidence record MUST include module_id or control_id, policy_domain, policy_id, policy_version, reason_code, request_sha256, principal_ref, resource_ref, trace_id, and verifier/source provenance where applicable.
+## 12. Normative JSON Schema contract — version 1.1.0
+
+The machine-readable normative contract is `schemas/gate1-evidence.schema.json` (JSON Schema Draft 2020-12). CI validates schema syntax and representative records.
+
+Credential Metadata, Credential Evidence, Authorization Decision, GitHub PAT Approval Evidence, IPL Operation Approval Evidence, GitHub PAT Access Policy Evidence, PAT Lifecycle Evidence, and App Installation Token Lifecycle Evidence have separate definitions. Decision/evidence records require both `module_id` and `control_id` fields, with exactly one non-null; `policy_domain`, stable `reason_code`, `policy_id`, `policy_version`, `request_sha256`, `principal_ref`, `resource_ref`, `trace_id`, `source_ref`, and timestamp are mandatory where defined. Extra unrecognized fields are rejected; raw secret material is never valid metadata.
+
+### 12.1 Complete Authorization Decision example
+
+```json
+{
+  "decision_id": "decision-001",
+  "request_id": "request-001",
+  "request_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "outcome": "DENY",
+  "module_id": "G1-M02",
+  "control_id": null,
+  "policy_domain": "GITHUB_ENTERPRISE",
+  "reason_code": "G1_GHE_PAT_ACCESS_RESTRICTED",
+  "policy_id": "ghe-pat-access",
+  "policy_version": "1.1.0",
+  "principal_ref": "principal-evidence-001",
+  "resource_ref": "repo:12345",
+  "evaluated_at": "2026-06-01T00:00:00Z",
+  "trace_id": "trace-001",
+  "source_ref": "enterprise-policy-snapshot",
+  "evidence_refs": ["credential-evidence-001", "pat-policy-evidence-001"]
+}
+```
+
+### 12.2 Separate approval evidence contracts
+
+GitHub PAT approval evidence is defined by `GitHubPatApprovalEvidence` with policy domain `GITHUB_ENTERPRISE`, token subtype, Enterprise and Organization approval modes, public/private resource visibility, approval status, and source provenance.
+
+IPL operation approval evidence is defined by `IplOperationApprovalEvidence` with policy domain `IPL_INTERNAL`, requester, approver, registered operation, resource, request digest, approval ID, replay nonce, policy version, issue/expiry, and trace reference. One approval record cannot satisfy the other policy domain.
+
+Classic PAT GitHub approval uses `NOT_APPLICABLE`; this does not bypass PAT access restriction. App installation-token lifecycle uses its own schema definition and token creation `expires_at`.
+
+### 12.3 Reason registry reconciliation
+
+New stable reason codes are registered in both CANONICAL-MODULE-MAP.md and this contract: `G1_IDENTITY_VERIFIED`, `G1_GHE_CREDENTIAL_VALID`, `G1_GHE_CREDENTIAL_INVALID`, `G1_GHE_PAT_POLICY_VERIFICATION_TIMEOUT`, `G1_GHE_PAT_ENTERPRISE_OVERRIDE_ALLOWED`, `G1_GHE_PAT_ORG_POLICY_ALLOWED`, `G1_GHE_PAT_ORG_POLICY_RESTRICTED`, `G1_GHE_PAT_PUBLIC_RESOURCE_EXCEPTION`, `G1_GHE_APPROVAL_APPROVED`, `G1_GHE_APPROVAL_DISABLED_BY_ENTERPRISE`, `G1_GHE_APPROVAL_NOT_REQUIRED`, `G1_GHE_APPROVAL_PUBLIC_RESOURCE_EXCEPTION`, `G1_GHE_APPROVAL_NOT_APPLICABLE_CLASSIC`, `G1_GHE_APPROVAL_OWNER_AUTO_APPROVED`, `G1_PAT_LIFECYCLE_EXPIRY_VALID`, `G1_PAT_LIFECYCLE_DEFAULT_MAX_AGE_EXCEEDED`, `G1_PAT_LIFECYCLE_ENTERPRISE_MAX_AGE_EXCEEDED`, `G1_PAT_LIFECYCLE_NO_DEFAULT_EXPIRY`, `G1_APP_TOKEN_EXPIRY_VALID`, `G1_APP_TOKEN_EXPIRY_MISSING`, `G1_APP_TOKEN_EXPIRED`, `G1_RESOURCE_SCOPE_VALID`, `G1_GOVERNANCE_MODIFY_REVALIDATION_REQUIRED`, `G1_EVIDENCE_SECRET_MATERIAL_REJECTED`, `G1_EVIDENCE_SCHEMA_INVALID`, `G1_EVIDENCE_SCHEMA_VALID`. `G1_GITHUB_CREDENTIAL_INVALID` remains a recognized legacy identifier; new test cases use canonical `G1_GHE_CREDENTIAL_INVALID`. `G1_OPERATION_NOT_REGISTERED` remains a registered cross-module denial.

@@ -338,3 +338,49 @@ Specification consolidation is complete for independent review only when:
 ---
 
 **Document control:** This is a reconstructed and completed specification baseline based on the visible source matrix, the supplied lifecycle/audit requirements, and the Gate 1 architecture work in this repository. It must be reviewed before implementation.
+## 14. Enterprise PAT policy, approval, and lifecycle test cases — version 1.1.0
+
+Fine-grained PAT and Classic PAT restriction settings are tested independently. `ALLOW_ORGS_CONFIGURE` follows Organization access settings; Enterprise `RESTRICT` and `ALLOW` cannot be overridden. The public-resource exception applies only to the applicable public access operation and does not replace operation permission or IPL authorization.
+
+Fine-grained PAT approval tests distinguish Enterprise `ALLOW_ORGS_TO_CONFIGURE`, `REQUIRE_APPROVAL`, and `DISABLE_APPROVAL`; delegated Organization `REQUIRE_ADMIN_APPROVAL` / `DO_NOT_REQUIRE_APPROVAL`; public read exception; and Organization-owner auto-approval. Classic PAT approval is NOT_APPLICABLE.
+
+Fine-grained PAT lifetime defaults to 366 days unless a stricter configured maximum applies. Classic PAT has no default expiration requirement unless an Enterprise/Organization maximum is configured. IPL max age remains independent. App installation-token expires_at is validated by its own adapter.
+
+### 14.1 Test IDs TC-G1-31 through TC-G1-62
+
+| Test ID | Module/control | policy_domain | reason_code | expected_outcome | evidence_reference |
+|---|---|---|---|---|---|
+| TC-G1-31 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_ACCESS_RESTRICTED | DENY | FG PAT; Enterprise RESTRICT; private target |
+| TC-G1-32 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_ENTERPRISE_OVERRIDE_ALLOWED | ALLOW | FG PAT; Enterprise ALLOW; private target |
+| TC-G1-33 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_ORG_POLICY_RESTRICTED | DENY | FG PAT; delegated mode; Organization RESTRICT |
+| TC-G1-34 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_ORG_POLICY_ALLOWED | ALLOW | FG PAT; delegated mode; Organization ALLOW |
+| TC-G1-35 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_PUBLIC_RESOURCE_EXCEPTION | ALLOW | FG PAT public read; permission check still applies |
+| TC-G1-36 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_POLICY_VERIFICATION_TIMEOUT | DENY | FG PAT policy timeout; fail-closed |
+| TC-G1-37 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_ACCESS_RESTRICTED | DENY | Classic PAT; Enterprise RESTRICT; private target |
+| TC-G1-38 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_ENTERPRISE_OVERRIDE_ALLOWED | ALLOW | Classic PAT; Enterprise ALLOW; private target |
+| TC-G1-39 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_ORG_POLICY_RESTRICTED | DENY | Classic PAT; delegated mode; Organization RESTRICT |
+| TC-G1-40 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_ORG_POLICY_ALLOWED | ALLOW | Classic PAT; delegated mode; Organization ALLOW |
+| TC-G1-41 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_PUBLIC_RESOURCE_EXCEPTION | ALLOW | Classic PAT public read; permission check still applies |
+| TC-G1-42 | G1-M02 | GITHUB_ENTERPRISE | G1_GHE_PAT_POLICY_VERIFICATION_TIMEOUT | DENY | Classic PAT policy timeout; fail-closed |
+| TC-G1-43 | G1-M04 | GITHUB_ENTERPRISE | G1_GHE_APPROVAL_PENDING | DENY | FG PAT; Enterprise requires approval; pending |
+| TC-G1-44 | G1-M04 | GITHUB_ENTERPRISE | G1_GHE_APPROVAL_APPROVED | ALLOW | FG PAT; Enterprise requires approval; approved |
+| TC-G1-45 | G1-M04 | GITHUB_ENTERPRISE | G1_GHE_APPROVAL_DISABLED_BY_ENTERPRISE | ALLOW | FG PAT; Enterprise disables approval |
+| TC-G1-46 | G1-M04 | GITHUB_ENTERPRISE | G1_GHE_APPROVAL_PENDING | DENY | Delegated mode; Organization requires approval; pending |
+| TC-G1-47 | G1-M04 | GITHUB_ENTERPRISE | G1_GHE_APPROVAL_NOT_REQUIRED | ALLOW | Delegated mode; Organization does not require approval |
+| TC-G1-48 | G1-M04 | GITHUB_ENTERPRISE | G1_GHE_APPROVAL_PUBLIC_RESOURCE_EXCEPTION | ALLOW | FG PAT public read; approval exception |
+| TC-G1-49 | G1-M04 | GITHUB_ENTERPRISE | G1_GHE_APPROVAL_NOT_APPLICABLE_CLASSIC | NOT_APPLICABLE | Classic PAT approval N/A; access restriction remains |
+| TC-G1-50 | G1-M04 | GITHUB_ENTERPRISE | G1_GHE_APPROVAL_OWNER_AUTO_APPROVED | ALLOW | Organization-owner-created FG PAT |
+| TC-G1-51 | G1-M03 | GITHUB_ENTERPRISE | G1_PAT_LIFECYCLE_EXPIRY_VALID | ALLOW | FG PAT within default 366-day maximum |
+| TC-G1-52 | G1-M03 | GITHUB_ENTERPRISE | G1_PAT_LIFECYCLE_DEFAULT_MAX_AGE_EXCEEDED | DENY | FG PAT exceeds 366-day maximum |
+| TC-G1-53 | G1-M03 | GITHUB_ENTERPRISE | G1_PAT_LIFECYCLE_NO_DEFAULT_EXPIRY | ALLOW | Classic PAT without expiry and no configured maximum |
+| TC-G1-54 | G1-M03 | GITHUB_ENTERPRISE | G1_PAT_LIFECYCLE_ENTERPRISE_MAX_AGE_EXCEEDED | DENY | Classic PAT exceeds configured Enterprise maximum |
+| TC-G1-55 | G1-M03 | IPL_INTERNAL | G1_IPL_PAT_MAX_AGE_EXCEEDED | DENY | IPL maximum credential age enforced separately |
+| TC-G1-56 | G1-C01 | CROSS_CUTTING | G1_APP_TOKEN_EXPIRY_VALID | ALLOW | App token creation response expires_at |
+| TC-G1-57 | G1-C01 | CROSS_CUTTING | G1_APP_TOKEN_EXPIRY_MISSING | DENY | App token expires_at missing; no PAT header substitution |
+| TC-G1-58 | G1-C01 | CROSS_CUTTING | G1_APP_TOKEN_EXPIRED | DENY | App adapter reports expired installation token |
+| TC-G1-59 | Cross-module | CROSS_CUTTING | G1_EVIDENCE_SCHEMA_INVALID | DENY | CredentialMetadata/CredentialEvidence schema negative cases |
+| TC-G1-60 | Cross-module | CROSS_CUTTING | G1_EVIDENCE_SCHEMA_VALID | ALLOW | Credential and AuthorizationDecision schema valid |
+| TC-G1-61 | G1-M04 | GITHUB_ENTERPRISE | G1_EVIDENCE_SCHEMA_VALID | ALLOW | GitHub PAT approval evidence schema |
+| TC-G1-62 | G1-M04 | IPL_INTERNAL | G1_EVIDENCE_SCHEMA_VALID | ALLOW | IPL operation approval evidence schema |
+
+These tests use fake policy/evidence values. They do not read live Enterprise settings or execute GitHub operations. Their required evidence paths and reason codes are normative in TEST-TRACEABILITY-MATRIX.md.

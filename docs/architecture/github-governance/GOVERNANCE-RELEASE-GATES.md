@@ -64,3 +64,8 @@ PR #7 and PR #8 being merged does not mean their changes have reached main. The 
 This document records governance policy and release gates. It does not implement runtime identity enforcement, PAT controls, approval execution, Gateway execution, GitHub Enterprise provisioning, or CI jobs for Gate 1 runtime tests.
 
 **Current state:** specification consolidation only. Runtime implementation acceptance is NOT APPROVED, merge authorization is NOT AUTHORIZED, and production activation is NOT AUTHORIZED.
+## Specification correction update — 2026-12-11 (version 1.1.0)
+
+The branch adds explicit Fine-grained PAT and Classic PAT policy-state coverage, Organization override rules, public-resource exceptions, verification-timeout fail-closed behavior, Fine-grained PAT approval modes, Classic PAT approval NOT_APPLICABLE behavior, token-type-specific lifetime rules, JSON Schema evidence contracts, row-level test traceability TC-G1-01 through TC-G1-62, and documentation/contract CI.
+
+**Evidence classification:** the Gate 1 suites are deterministic specification-reference tests. They do not establish production Gate 1 runtime behavior or live GitHub Enterprise configuration. Runtime Implementation Acceptance remains NOT APPROVED/BLOCKED. PR remains Draft; merge authorization is separate and NOT AUTHORIZED.

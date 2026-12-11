@@ -171,3 +171,22 @@ Do not duplicate these responsibilities. The credential provider's `CredentialDe
 - Existing `GitHubCredentialProvider` checks evidence passed to it; it does not itself prove the origin/authenticity of that evidence.
 - Existing tests inspected do not cover the supplied nine Gate 1 test cases as a complete suite.
 - The uploaded source specification is truncated/partial; this component specification preserves the visible requirements and labels additional architecture controls as constraints, not source-derived test cases.
+## 10. Enterprise PAT policy and approval correction
+
+GitHub Enterprise Cloud has independent Fine-grained PAT and Classic PAT access settings. Enterprise access modes are `ALLOW_ORGS_CONFIGURE`, `RESTRICT`, and `ALLOW`. Organization access mode applies only when Enterprise delegates configuration; Enterprise `RESTRICT` and `ALLOW` cannot be overridden. Public resources retain the documented PAT access exception, but this does not grant write permission or bypass IPL/Gateway checks.
+
+Fine-grained PAT approval uses Enterprise modes `ALLOW_ORGS_TO_CONFIGURE`, `REQUIRE_APPROVAL`, and `DISABLE_APPROVAL`. The delegated mode follows Organization `REQUIRE_ADMIN_APPROVAL` or `DO_NOT_REQUIRE_APPROVAL`. Public-resource reads do not require Organization approval. Organization-owner-created Fine-grained PATs are automatically approved under Organization policy. Classic PAT approval is NOT_APPLICABLE; G1-M02 restriction still applies.
+
+Missing/unknown private-resource policy evidence or verification timeout is DENY. GitHub Enterprise and IPL decisions remain separate records.
+
+## 11. Token lifecycle adapter correction
+
+| Credential type | External lifetime rule | Evidence source | Internal IPL rule |
+|---|---|---|---|
+| Fine-grained PAT | Default maximum 366 days; stricter configured maximum applies | PAT expiry evidence and Enterprise policy snapshot | Independent IPL maximum age and warning |
+| Classic PAT | No default expiry; configured Enterprise/Organization maximum applies | PAT expiry evidence if configured, plus explicit policy snapshot | Independent IPL maximum age |
+| GitHub App installation token | Token-specific expiry | App token creation response `expires_at` | App adapter check; not a PAT header |
+
+## 12. Test and runtime boundary
+
+New Gate 1 suites are deterministic reference policy/schema tests. They do not invoke production Gate 1 components, live Enterprise policy endpoints, a real credential resolver, or a GitHub executor. Runtime Implementation Acceptance remains separate and blocked until production integration and instrumented non-invocation tests exist.

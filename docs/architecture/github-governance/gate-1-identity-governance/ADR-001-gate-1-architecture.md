@@ -108,3 +108,12 @@ The existing credential provider's local ALLOW is necessary for its own resoluti
 5. Finalize the canonical reason-code registry and evidence schema before runtime implementation.
 
 The four-module mapping and G1-C01 shared-control boundary are resolved by this ADR and CANONICAL-MODULE-MAP.md. They are no longer open decisions.
+## 7. Specification correction decision — version 1.1.0
+
+The Enterprise PAT policy, approval, lifecycle, and evidence contracts are enumerated in the canonical map, component specification, decision contract, test specification, and traceability matrix. Fine-grained PAT and Classic PAT access restrictions are independent policy settings. Enterprise access modes are `ALLOW_ORGS_CONFIGURE`, `RESTRICT`, and `ALLOW`; only the delegated mode uses Organization override. Enterprise `RESTRICT` and `ALLOW` cannot be overridden by an Organization. The documented public-resource exception does not grant write permission or bypass IPL/Gateway checks.
+
+Fine-grained PAT approval uses Enterprise modes `ALLOW_ORGS_TO_CONFIGURE`, `REQUIRE_APPROVAL`, and `DISABLE_APPROVAL`; delegated mode follows Organization approval requirements. Public-resource reads do not require Organization approval. Organization-owner-created fine-grained PATs are automatically approved under Organization policy. Classic PAT approval is NOT_APPLICABLE while G1-M02 access restriction remains active.
+
+Fine-grained PAT uses the 366-day default maximum lifetime unless a stricter configured maximum applies. Classic PAT has no default expiry requirement unless an Enterprise/Organization maximum is configured. IPL maximum age is a separate internal control. GitHub App installation-token `expires_at` is validated only by its own adapter.
+
+The additional executable suites are reference policy/schema tests, not production Gate 1 runtime. They do not confer Runtime Implementation Acceptance, merge authorization, or production activation.

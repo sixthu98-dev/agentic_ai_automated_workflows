@@ -135,3 +135,81 @@ Any change to primary module names, IDs, cross-cutting boundary, test-ID mapping
 - Independent review before runtime implementation acceptance.
 
 This document is a specification artifact only. It does not implement Gate 1, validate live GitHub Enterprise settings, or authorize merge to main or production activation.
+## 9. Specification correction addendum — version 1.1.0
+
+This addendum extends the test allocation and reason-code registry without changing the four primary module IDs or the G1-C01 shared-control boundary.
+
+### 9.1 Enterprise PAT access policy
+
+Fine-grained PAT and Classic PAT are evaluated independently.
+
+| Enterprise mode | Organization override | Private organization resource | Public resource |
+|---|---|---|---|
+| ALLOW_ORGS_CONFIGURE | Organization RESTRICT | DENY | Public-resource exception; read permission still required |
+| ALLOW_ORGS_CONFIGURE | Organization ALLOW | External policy allows | Public-resource exception; read permission still required |
+| RESTRICT | Cannot override | DENY | Public-resource exception; read permission still required |
+| ALLOW | Cannot override | External policy allows | Public-resource exception; read permission still required |
+| Unknown / timeout | Not trusted | DENY | Exception only with independently verified public visibility and read operation |
+
+The public-resource exception does not bypass IPL, identity, operation permission, or G1-C01 resource checks.
+
+### 9.2 Fine-grained PAT approval policy
+
+| Enterprise mode | Organization mode | Private-resource handling |
+|---|---|---|
+| REQUIRE_APPROVAL | Cannot weaken Enterprise requirement | Verified approval required |
+| DISABLE_APPROVAL | Cannot override Enterprise setting | Approval not required |
+| ALLOW_ORGS_TO_CONFIGURE | REQUIRE_ADMIN_APPROVAL | Verified approval required |
+| ALLOW_ORGS_TO_CONFIGURE | DO_NOT_REQUIRE_APPROVAL | Approval not required |
+| Unknown / timeout | Not trusted | DENY |
+| Any applicable mode | Public-resource read | GitHub approval exception; other checks remain |
+
+Fine-grained PATs created by Organization owners are automatically approved under Organization policy. Classic PAT approval is NOT_APPLICABLE; access restriction remains applicable.
+
+### 9.3 PAT and App-token lifecycle
+
+- Fine-grained PAT: default maximum lifetime is 366 days unless a stricter configured Enterprise/Organization maximum applies.
+- Classic PAT: no default expiration requirement; a configured Enterprise/Organization maximum and separate IPL maximum-age policy still apply.
+- GitHub App installation token: validate token-creation response `expires_at` in the App adapter. Never substitute PAT expiry headers or PAT subtype fields.
+- Missing, malformed, stale, or expired type-appropriate evidence fails closed where lifecycle validation is required.
+
+### 9.4 Additional test allocation
+
+TC-G1-31–42: PAT access policy, subtype independence, Organization overrides, public exception, and timeout.
+TC-G1-43–50: Fine-grained PAT approval modes, Organization approval, public exception, Classic PAT NOT_APPLICABLE, and Organization-owner auto-approval.
+TC-G1-51–55: Fine-grained 366-day default, Classic no-default-expiry, configured Enterprise lifetime, and IPL maximum age.
+TC-G1-56–58: GitHub App installation-token expires_at adapter contract.
+TC-G1-59–62: Credential/evidence, authorization decision, and approval schema validation.
+
+### 9.5 Additional stable reason codes
+
+| Reason code | Owner / policy domain | Default outcome |
+|---|---|---|
+| G1_IDENTITY_VERIFIED | G1-M01 / IPL_INTERNAL — Verified trusted principal | ALLOW |
+| G1_GHE_CREDENTIAL_VALID | G1-M01 / GITHUB_ENTERPRISE — GitHub credential verified | ALLOW |
+| G1_GHE_CREDENTIAL_INVALID | G1-M01 / GITHUB_ENTERPRISE — GitHub rejected/revoked credential | DENY |
+| G1_GHE_PAT_POLICY_VERIFICATION_TIMEOUT | G1-M02 / GITHUB_ENTERPRISE — PAT policy verification timeout | DENY |
+| G1_GHE_PAT_ENTERPRISE_OVERRIDE_ALLOWED | G1-M02 / GITHUB_ENTERPRISE — Enterprise explicitly allows PAT access | ALLOW |
+| G1_GHE_PAT_ORG_POLICY_ALLOWED | G1-M02 / GITHUB_ENTERPRISE — Delegated organization policy allows access | ALLOW |
+| G1_GHE_PAT_ORG_POLICY_RESTRICTED | G1-M02 / GITHUB_ENTERPRISE — Delegated organization policy restricts access | DENY |
+| G1_GHE_PAT_PUBLIC_RESOURCE_EXCEPTION | G1-M02 / GITHUB_ENTERPRISE — Public-resource access exception; permission check remains | ALLOW |
+| G1_GHE_APPROVAL_APPROVED | G1-M04 / GITHUB_ENTERPRISE — Required fine-grained PAT approval verified | ALLOW |
+| G1_GHE_APPROVAL_DISABLED_BY_ENTERPRISE | G1-M04 / GITHUB_ENTERPRISE — Enterprise disables approval | ALLOW |
+| G1_GHE_APPROVAL_NOT_REQUIRED | G1-M04 / GITHUB_ENTERPRISE — Applicable Organization policy does not require approval | ALLOW |
+| G1_GHE_APPROVAL_PUBLIC_RESOURCE_EXCEPTION | G1-M04 / GITHUB_ENTERPRISE — Fine-grained PAT public read does not require approval | ALLOW |
+| G1_GHE_APPROVAL_NOT_APPLICABLE_CLASSIC | G1-M04 / GITHUB_ENTERPRISE — Classic PAT approval is not applicable | NOT_APPLICABLE |
+| G1_GHE_APPROVAL_OWNER_AUTO_APPROVED | G1-M04 / GITHUB_ENTERPRISE — Organization-owner-created token auto-approved | ALLOW |
+| G1_PAT_LIFECYCLE_EXPIRY_VALID | G1-M03 / GITHUB_ENTERPRISE — PAT expiry and maximum lifetime valid | ALLOW |
+| G1_PAT_LIFECYCLE_DEFAULT_MAX_AGE_EXCEEDED | G1-M03 / GITHUB_ENTERPRISE — Fine-grained PAT exceeds 366-day default | DENY |
+| G1_PAT_LIFECYCLE_ENTERPRISE_MAX_AGE_EXCEEDED | G1-M03 / GITHUB_ENTERPRISE — PAT exceeds configured Enterprise maximum | DENY |
+| G1_PAT_LIFECYCLE_NO_DEFAULT_EXPIRY | G1-M03 / GITHUB_ENTERPRISE — Classic PAT has no default expiry and no configured maximum | ALLOW |
+| G1_APP_TOKEN_EXPIRY_VALID | G1-C01 / CROSS_CUTTING — App-token expires_at valid | ALLOW |
+| G1_APP_TOKEN_EXPIRY_MISSING | G1-C01 / CROSS_CUTTING — App-token expires_at missing | DENY |
+| G1_APP_TOKEN_EXPIRED | G1-C01 / CROSS_CUTTING — App token expired | DENY |
+| G1_RESOURCE_SCOPE_VALID | G1-C01 / CROSS_CUTTING — Credential/resource/operation binding valid | ALLOW |
+| G1_GOVERNANCE_MODIFY_REVALIDATION_REQUIRED | Cross-module / IPL_INTERNAL — MODIFY requires complete revalidation | MODIFY |
+| G1_EVIDENCE_SECRET_MATERIAL_REJECTED | Cross-module / CROSS_CUTTING — Secret material found in evidence serialization | DENY |
+| G1_EVIDENCE_SCHEMA_INVALID | Cross-module / CROSS_CUTTING — Evidence fails JSON Schema validation | DENY |
+| G1_EVIDENCE_SCHEMA_VALID | Cross-module / CROSS_CUTTING — Evidence satisfies JSON Schema validation | ALLOW |
+
+All TC-G1-01 through TC-G1-62 have row-level mappings in TEST-TRACEABILITY-MATRIX.md. Every row contains policy_domain, reason_code, expected_outcome, and evidence_reference.
