@@ -9,8 +9,8 @@ from dataclasses import replace
 
 import pytest
 
+from ipl.github_operation_policy import GitHubOperationPolicy
 from integrations.github.runtime_gateway import (
-    DefaultGitHubOperationPolicy,
     GitHubOperationRequest,
     GitHubResourceEvidence,
     GitHubToolGateway,
@@ -28,8 +28,14 @@ REPOSITORY_ID = 1472236129
 
 
 class FakeIdentity:
-    def __init__(self, *, valid=True):
+    def __init__(self, *, valid=True, issuer=self.issuer,
+                 audience=self.audience, organization_id=self.organization_id,
+                 expires_at=1_900_000_000):
         self.valid = valid
+        self.issuer = issuer
+        self.audience = audience
+        self.organization_id = organization_id
+        self.expires_at = expires_at
         self.calls = 0
 
     def verify(self, request):
@@ -39,7 +45,7 @@ class FakeIdentity:
             issuer="https://issuer.example.test",
             subject="system:ci:runtime-test",
             audience="github-governance-gateway",
-            expires_at_epoch=1_900_000_000,
+            expires_at_epoch=self.expires_at,
             organization_id=10001,
             verified=self.valid,
         )
@@ -61,7 +67,7 @@ class FakeResource:
             permissions=self.permissions,
             verified=self.valid,
             source="synthetic-test-fixture",
-            observed_at_epoch=1_800_000_000,
+            observed_at_epoch=1_796_900_000,
         )
 
 
@@ -152,7 +158,7 @@ def make_gateway(*, identity=None, resource=None, approval=None, response=None, 
     executor = RecordingExecutor(response=response)
     audit = audit or RecordingAudit()
     state = RecordingState()
-    policy = DefaultGitHubOperationPolicy(
+    policy = GitHubOperationPolicy(
         required_permissions={"repo.contents.read": frozenset({"contents:read"})}
     )
     gateway = GitHubToolGateway(
@@ -165,6 +171,10 @@ def make_gateway(*, identity=None, resource=None, approval=None, response=None, 
         response_validator=StrictGitHubResponseValidator(),
         audit_sink=audit,
         state_repository=state,
+        expected_issuer="https://issuer.example.test",
+        expected_audience="github-governance-gateway",
+        expected_organization_id=10001,
+        clock=lambda: 1_796_947_200,
     )
     return gateway, identity, resource, credentials, executor, audit, state
 
@@ -213,6 +223,21 @@ def test_preflight_deny_or_escalate_never_resolves_credentials_or_executes(
     assert result.reason_code == expected_reason
     assert credentials.calls == 0
     assert executor.calls == 0
+    assert state.calls == []
+
+
+@pytest.mark.parametrize("identity", [
+    FakeIdentity(issuer="https://untrusted.example.test"),
+    FakeIdentity(audience="wrong-audience"),
+    FakeIdentity(organization_id=999),
+    FakeIdentity(expires_at=1_796_947_200),
+])
+def test_wrong_issuer_audience_org_or_expired_identity_is_denied(identity):
+    gateway, _, _, credentials, executor, _, state = make_gateway(identity=identity)
+    result = gateway.execute(make_request())
+    assert result.outcome == "DENY"
+    assert result.reason_code == "G1_IDENTITY_EVIDENCE_UNVERIFIED"
+    assert credentials.calls == executor.calls == 0
     assert state.calls == []
 
 
