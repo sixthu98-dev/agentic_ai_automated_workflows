@@ -39,7 +39,7 @@ def main() -> int:
     report = {
         "source_sha": expected_sha,
         "evidence_class": "COMPONENT_RUNTIME_TESTS_WITH_SYNTHETIC_DEPENDENCIES",
-        "test_scope": "GitHubCredentialProvider and InstallationTokenCache",
+        "test_scope": "GitHubCredentialProvider, InstallationTokenCache, IPL GitHubOperationPolicy, and GitHubToolGateway with synthetic adapters",
         "test_count": tests,
         "failures": failures,
         "errors": errors,
@@ -50,7 +50,7 @@ def main() -> int:
         "limitations": [
             "No live GitHub Enterprise policy retrieval",
             "No production credentials or external GitHub API calls",
-            "No end-to-end IPL-Orchestrator-Tool-Gateway integration proof",
+            "No production-backed OIDC, Enterprise policy, GitHub executor, or deployment integration proof",
             "No independent reviewer acceptance",
         ],
     }
