@@ -50,6 +50,7 @@ def make_credential(**changes):
         repository_id=REPO_ID, permissions=frozenset({"contents:read"}),
         credential_fingerprint="1" * 32, observed_at=NOW - timedelta(minutes=1),
         expires_at=NOW + timedelta(days=30),
+        created_at=NOW - timedelta(days=30),
     )
     values.update(changes)
     return CredentialEvidence(**values)
@@ -102,11 +103,20 @@ def test_m01_fails_closed(principal, reason):
     assert decisions[-1].reason_code == reason
 
 
-def test_m02_denies_unknown_enterprise_policy_and_restricted_pat():
+def test_m02_denies_unknown_enterprise_policy_and_restricted_private_pat():
     unknown = evaluate(enterprise=make_enterprise(fine_grained_access="UNKNOWN"))
     restricted = evaluate(enterprise=make_enterprise(fine_grained_access="RESTRICT"))
     assert unknown[-1].reason_code == "G1_GHE_PAT_POLICY_UNVERIFIED"
     assert restricted[-1].reason_code == "G1_GHE_PAT_ACCESS_RESTRICTED"
+
+
+def test_m02_public_read_exception_does_not_bypass_other_gates():
+    request = make_request(is_public_resource=True)
+    enterprise = make_enterprise(fine_grained_access="RESTRICT",
+                                  fine_grained_approval="REQUIRE_APPROVAL")
+    decisions = evaluate(request=request, enterprise=enterprise)
+    assert decisions[-1].outcome == "ALLOW"
+    assert decisions[-1].reason_code == "G1_APPROVAL_GOVERNANCE_VALID"
 
 
 def test_m02_does_not_treat_app_installation_token_as_pat():
@@ -143,6 +153,15 @@ def test_m03_rejects_missing_and_expired_pat_expiry():
     expired = evaluate(credential=make_credential(expires_at=NOW))
     assert missing[-1].reason_code == "G1_PAT_LIFECYCLE_EXPIRY_MISSING"
     assert expired[-1].reason_code == "G1_PAT_LIFECYCLE_EXPIRED"
+
+
+def test_m03_enforces_fine_grained_pat_lifetime_from_creation_evidence():
+    credential = make_credential(
+        created_at=NOW - timedelta(days=367),
+        expires_at=NOW + timedelta(days=1),
+    )
+    decisions = evaluate(credential=credential)
+    assert decisions[-1].reason_code == "G1_PAT_LIFECYCLE_MAX_AGE_EXCEEDED"
 
 
 def test_m03_uses_app_token_expires_at_not_pat_expiry_semantics():
