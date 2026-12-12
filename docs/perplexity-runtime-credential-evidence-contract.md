@@ -94,7 +94,7 @@ Do not repeat a request after an ambiguous timeout until the provider's request 
 | HTTP mock only | PENDING | NOT_VERIFIED | NOT_APPROVED |
 | Secret resolved, no provider call | PASS (resolution only) | NOT_VERIFIED | NOT_APPROVED |
 | Live request succeeds and evidence validates | PASS | VERIFIED | NOT_APPROVED pending independent review |
-| Authentication rejected | FAIL | VERIFIED_REACHABLE / AUTH_FAILED | NOT_APPROVED |
+| Authentication rejected | FAIL | VERIFIED (provider reachable; authentication failed) | NOT_APPROVED |
 | Timeout or uncorrelated result | INCONCLUSIVE | INCONCLUSIVE | NOT_APPROVED |
 | Independent production controls accepted | PASS, if still current | VERIFIED, if still current | APPROVED only by authorized acceptance authority |
 
