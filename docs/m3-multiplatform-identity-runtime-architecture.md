@@ -220,13 +220,25 @@ The implementation author cannot independently self-approve the production runti
 
 ## 11. Release-state contract
 
-| State | Meaning | Provider execution |
-|---|---|---|
-| `M3_TESTS_PASS` | Test suite passed for the stated test target and source revision | DENY unless production authorization is separately accepted |
-| `M3_PRODUCTION_ACCEPTANCE_PENDING` | Any M3.1–M3.6 gate is missing, unverified, expired or rejected | DENY |
-| `M3_PRODUCTION_AUTHORIZED` | All six gates independently verified and accepted for the exact commit and environment | Permit only the explicitly accepted scope |
+The release lifecycle uses exactly five normative states. These states distinguish implementation progress, independent verification, and production acceptance; they are not interchangeable aliases for CI status.
 
-The release decision is fail-closed: missing or unknown state is DENY. A test PASS, CI green check, telemetry success, successful cloud token exchange, or valid workload identity alone must never promote the state to `M3_PRODUCTION_AUTHORIZED`.
+| State | Entry criteria / meaning | Provider execution |
+|---|---|---|
+| `M3_IMPLEMENTATION_PENDING` | M3.1–M3.5 implementation is incomplete, or implementation evidence has not been assembled for independent review. This is the initial state. | DENY |
+| `M3_INDEPENDENT_VERIFICATION_PENDING` | The implementation owner has declared M3.1–M3.5 ready for review and supplied candidate evidence, but independent verification against the actual configured identity integrations, isolated runtime boundary, and durable replay/idempotency controls is incomplete. | DENY |
+| `M3_M3_1_TO_M3_5_VERIFIED` | An independent verifier has passed and recorded M3.1–M3.5 for the exact candidate source commit, runtime image/configuration, and target environment. This confirms the technical security gates only; it is not production acceptance. | DENY |
+| `M3_6_ACCEPTANCE_PENDING` | M3.1–M3.5 are independently verified, and the immutable M3.6 acceptance bundle is being reviewed or is awaiting the required independent Runtime Owner and Security Owner decisions. | DENY |
+| `M3_PRODUCTION_AUTHORIZED` | M3.1–M3.5 are independently verified and M3.6 is independently accepted, with all evidence bound to the exact source commit, runtime image/configuration, and target environment. | Permit only the explicitly accepted scope |
+
+### 11.1 State progression and promotion controls
+
+The expected progression is:
+
+`M3_IMPLEMENTATION_PENDING` → `M3_INDEPENDENT_VERIFICATION_PENDING` → `M3_M3_1_TO_M3_5_VERIFIED` → `M3_6_ACCEPTANCE_PENDING` → `M3_PRODUCTION_AUTHORIZED`.
+
+A state may advance only when its entry criteria are evidenced and independently validated by the authority responsible for that gate. Implementation authors cannot self-certify independent verification or production acceptance. A failed, expired, revoked, mismatched, or unverifiable gate must not advance; it returns the release to a non-authorized state and requires remediation and re-verification. Any change to the bound source commit, runtime image, enforcement configuration, trust profile, policy version, or target environment invalidates the affected evidence and requires the applicable gates to be repeated.
+
+The release decision is fail-closed: missing, unknown, ambiguous, or out-of-sequence state is DENY. A test PASS, CI green check, telemetry success, successful cloud token exchange, valid workload identity, or `M3_M3_1_TO_M3_5_VERIFIED` alone must never promote the release to `M3_PRODUCTION_AUTHORIZED`. Only the final state permits provider production execution, and only within the exact independently accepted scope.
 
 ## 12. Implementation sequence
 
