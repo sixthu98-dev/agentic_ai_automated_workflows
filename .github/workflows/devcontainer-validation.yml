@@ -39,13 +39,13 @@ jobs:
           const c = JSON.parse(fs.readFileSync('.devcontainer/devcontainer.json', 'utf8'));
           const assert = require('node:assert/strict');
           assert.equal(c.image, 'mcr.microsoft.com/devcontainers/javascript-node:22');
-          assert.equal(c.remoteUser, 'vscode');
+          assert.equal(c.remoteUser, 'node');
           assert.equal(c.postCreateCommand, 'npm install');
           assert.deepEqual(c.forwardPorts, [3000]);
           assert.ok(c.appPort.includes('3000:3000'));
           assert.ok(c.features['ghcr.io/devcontainers/features/github-cli:1']);
           assert.ok(c.customizations.vscode.extensions.includes('dbaeumer.vscode-eslint'));
-          console.log('Dev Container contract validated: Node 22, npm install, GitHub CLI feature, ESLint extension declaration, and port 3000.');
+          console.log('Dev Container contract validated: Node 22, node user, npm install, GitHub CLI feature, ESLint extension declaration, and port 3000.');
           NODE
 
       - name: Build image and start Dev Container (runs postCreateCommand)
@@ -53,12 +53,12 @@ jobs:
         run: |
           set -euo pipefail
           devcontainer up --workspace-folder . --log-level debug > devcontainer-up.json 2> devcontainer-build.log
-          node -e "const r=require('./devcontainer-up.json'); if(r.outcome!=='success'||!r.containerId) process.exit(1); console.log('containerId='+r.containerId)"
-          CONTAINER_ID="$(node -e "process.stdout.write(require('./devcontainer-up.json').containerId)")"
+          CONTAINER_ID="$(node -e "const r=require('./devcontainer-up.json'); if(!r.containerId) process.exit(1); process.stdout.write(r.containerId)")"
           echo "$CONTAINER_ID" > container-id.txt
           docker inspect "$CONTAINER_ID" > docker-inspect.json
           docker port "$CONTAINER_ID" 3000/tcp | tee docker-port-3000.txt
           test -s docker-port-3000.txt
+          node -e "const r=require('./devcontainer-up.json'); if(r.outcome!=='success') { console.error(r.message || 'Dev Container setup failed'); process.exit(1); }"
 
       - name: Verify container runtime, Node 22, npm install and project tests
         shell: bash
@@ -67,6 +67,7 @@ jobs:
           CONTAINER_ID="$(cat container-id.txt)"
           docker exec "$CONTAINER_ID" sh -lc '
             set -eu
+            test "$(id -un)" = "node"
             node -e "if (process.versions.node.split('.')[0] !== '22') process.exit(1)"
             node --version
             npm --version
