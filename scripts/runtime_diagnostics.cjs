@@ -104,6 +104,13 @@ function main() {
   });
 
   fs.mkdirSync(outputDir, { recursive: true });
+  const sourceDir = path.join(outputDir, "source");
+  for (const relative of trackedFiles) {
+    const sourcePath = path.join(root, relative);
+    const evidencePath = path.join(sourceDir, relative);
+    fs.mkdirSync(path.dirname(evidencePath), { recursive: true });
+    fs.copyFileSync(sourcePath, evidencePath);
+  }
   const reportPath = path.join(outputDir, "runtime-diagnostics.json");
   const junitPath = path.join(outputDir, "runtime-diagnostics.xml");
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n", { mode: 0o600 });

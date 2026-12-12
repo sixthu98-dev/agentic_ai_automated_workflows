@@ -33,6 +33,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python CI runtime
+        id: setup-python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -96,7 +97,6 @@ jobs:
         shell: bash
         env:
           SOURCE_COMMIT_SHA: ${{ github.sha }}
-          CI_PYTHON_VERSION: ${{ steps.setup-python.outputs.python-version }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
@@ -144,5 +144,5 @@ jobs:
             runtime-evidence/
             port-3000-response.txt
             docker-ps.txt
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
