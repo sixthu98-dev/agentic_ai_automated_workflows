@@ -22,6 +22,8 @@ class PerplexityOrchestratorProvider:
         api_key: str | None = None,
         base_url: str = DEFAULT_BASE_URL,
         client: Any | None = None,
+        http_client: Any | None = None,
+        max_retries: int = 2,
     ) -> None:
         if client is None:
             resolved_key = api_key or os.environ.get(API_KEY_ENV)
@@ -33,12 +35,23 @@ class PerplexityOrchestratorProvider:
                 raise RuntimeError(
                     "The OpenAI Python SDK is required; install it with pip install openai"
                 ) from exc
-            client = OpenAI(api_key=resolved_key, base_url=base_url)
+            client = OpenAI(
+                api_key=resolved_key,
+                base_url=base_url,
+                http_client=http_client,
+                max_retries=max_retries,
+            )
         self._client = client
 
     @classmethod
     def from_environment(cls) -> "PerplexityOrchestratorProvider":
         return cls(api_key=os.environ.get(API_KEY_ENV))
+
+    def close(self) -> None:
+        """Close the underlying SDK client and its HTTP transport."""
+        close = getattr(self._client, "close", None)
+        if callable(close):
+            close()
 
     def complete(
         self,
