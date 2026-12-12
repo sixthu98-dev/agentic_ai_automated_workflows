@@ -16,7 +16,8 @@ class AuthorizedProvider(Protocol):
 class AuthorizedProviderBoundary:
     def execute(
         self, *, provider: AuthorizedProvider, evidence: ModelAuthorizationEvidence,
-        model: str, messages: Sequence[Mapping[str, str]], max_tokens: int,
+        policy_version: str, model: str, messages: Sequence[Mapping[str, str]],
+        max_tokens: int,
     ) -> str:
-        with authorized_model_execution(evidence):
+        with authorized_model_execution(evidence, expected_policy_version=policy_version):
             return provider.complete(model=model, messages=messages, max_tokens=max_tokens)

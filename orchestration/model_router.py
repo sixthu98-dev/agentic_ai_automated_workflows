@@ -34,7 +34,6 @@ class ModelRouter:
         self, *, provider: str, model: str, messages: Sequence[Mapping[str, str]],
         max_tokens: int = 2048, task_type: str = "chat_completion",
     ) -> str:
-        # IPL decisions precede provider lookup, credential use and external execution.
         decision = self._policy.evaluate(provider=provider, model=model, task_type=task_type)
         if not decision.allowed:
             raise ModelRouteDenied(f"IPL denied model route: {decision.reason}")
@@ -60,6 +59,7 @@ class ModelRouter:
             request_digest=digest, policy_version=self._task_policy.version,
         )
         return self._boundary.execute(
-            provider=selected_provider, evidence=evidence, model=model,
+            provider=selected_provider, evidence=evidence,
+            policy_version=self._task_policy.version, model=model,
             messages=messages, max_tokens=max_tokens,
         )

@@ -17,6 +17,9 @@ _ISSUER_SEAL = object()
 _ACTIVE_GRANT: ContextVar["ModelAuthorizationEvidence | None"] = ContextVar(
     "active_model_authorization", default=None
 )
+_ACTIVE_POLICY_VERSION: ContextVar[str | None] = ContextVar(
+    "active_model_policy_version", default=None
+)
 
 
 class AuthorizationDenied(PermissionError):
@@ -41,11 +44,8 @@ def canonical_request_digest(
     max_tokens: int, task_type: str,
 ) -> str:
     payload = {
-        "provider": provider,
-        "model": model,
-        "messages": list(messages),
-        "max_tokens": max_tokens,
-        "task_type": task_type,
+        "provider": provider, "model": model, "messages": list(messages),
+        "max_tokens": max_tokens, "task_type": task_type,
     }
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
@@ -64,6 +64,10 @@ class ModelAuthorizationIssuer:
         self, *, provider: str, model: str, task_type: str,
         request_digest: str, policy_version: str,
     ) -> ModelAuthorizationEvidence:
+        if not all(isinstance(value, str) and value.strip() for value in (
+            provider, model, task_type, request_digest, policy_version,
+        )):
+            raise ValueError("authorization evidence fields must be non-empty strings")
         now = time.time()
         return ModelAuthorizationEvidence(
             subject=self._subject, provider=provider, model=model, task_type=task_type,
@@ -90,13 +94,21 @@ def validate_evidence(
 
 
 @contextmanager
-def authorized_model_execution(evidence: ModelAuthorizationEvidence) -> Iterator[None]:
-    token = _ACTIVE_GRANT.set(evidence)
+def authorized_model_execution(
+    evidence: ModelAuthorizationEvidence, *, expected_policy_version: str,
+) -> Iterator[None]:
+    grant_token = _ACTIVE_GRANT.set(evidence)
+    policy_token = _ACTIVE_POLICY_VERSION.set(expected_policy_version)
     try:
         yield
     finally:
-        _ACTIVE_GRANT.reset(token)
+        _ACTIVE_POLICY_VERSION.reset(policy_token)
+        _ACTIVE_GRANT.reset(grant_token)
 
 
 def active_model_evidence() -> ModelAuthorizationEvidence | None:
     return _ACTIVE_GRANT.get()
+
+
+def active_model_policy_version() -> str | None:
+    return _ACTIVE_POLICY_VERSION.get()
