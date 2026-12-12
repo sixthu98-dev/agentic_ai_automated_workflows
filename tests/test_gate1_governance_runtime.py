@@ -195,7 +195,14 @@ def test_classic_pat_approval_is_not_applicable_but_access_policy_remains():
     request = make_request(credential_type="classic_pat")
     credential = make_credential(credential_type="classic_pat")
     enterprise = make_enterprise(fine_grained_approval="UNKNOWN")
-    decisions = evaluate(request=request, credential=credential, enterprise=enterprise)
+    classic_policy = Gate1Policy(
+        version="test-v1", expected_issuer="https://issuer.example",
+        allowed_pat_types=frozenset({"fine_grained_pat", "classic_pat"}),
+    )
+    decisions = evaluate(
+        request=request, credential=credential, enterprise=enterprise,
+        policy=classic_policy,
+    )
     assert decisions[-1].outcome == "ALLOW"
     assert decisions[-1].reason_code == "G1_APPROVAL_GOVERNANCE_VALID"
 
