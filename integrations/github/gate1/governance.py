@@ -97,6 +97,7 @@ class CredentialEvidence:
     observed_at: datetime
     expires_at: datetime | None
     installation_repositories: frozenset[int] = frozenset()
+    created_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -207,10 +208,14 @@ class Gate1Evaluator:
                 or mode == "UNKNOWN"
             ):
                 return tuple(decisions + [self._deny("G1-M02", "G1_GHE_PAT_POLICY_UNVERIFIED")])
-            if mode == "RESTRICT":
+            public_read_exception = (
+                request.is_public_resource
+                and request.required_permissions == frozenset({"contents:read"})
+            )
+            if mode == "RESTRICT" and not public_read_exception:
                 return tuple(decisions + [self._deny("G1-M02", "G1_GHE_PAT_ACCESS_RESTRICTED")])
             if mode == "ALLOW_ORGS_CONFIGURE" and enterprise_pat_policy.organization_access != "ALLOW":
-                if not (request.is_public_resource and "contents:read" in request.required_permissions):
+                if not public_read_exception:
                     return tuple(decisions + [self._deny("G1-M02", "G1_GHE_PAT_ORG_POLICY_RESTRICTED")])
             if not request.required_permissions.issubset(credential.permissions):
                 return tuple(decisions + [self._deny("G1-M02", "G1_IPL_PAT_PERMISSION_EXCESS")])
@@ -250,10 +255,13 @@ class Gate1Evaluator:
                     if request.credential_type in _PAT_TYPES else "G1_APP_TOKEN_EXPIRED"
                 )])
         if request.credential_type == "fine_grained_pat":
-            age_days = (credential.expires_at - credential.observed_at).total_seconds() / 86400
-            if age_days > self.policy.max_pat_age_days:
+            if credential.created_at is None or credential.created_at.tzinfo is None or credential.created_at > now:
+                return tuple(decisions + [self._deny("G1-M03", "G1_PAT_LIFECYCLE_CREATION_EVIDENCE_INVALID")])
+            lifetime_days = (credential.expires_at - credential.created_at).total_seconds() / 86400
+            if lifetime_days > self.policy.max_pat_age_days:
                 return tuple(decisions + [self._deny("G1-M03", "G1_PAT_LIFECYCLE_MAX_AGE_EXCEEDED")])
-            if age_days < self.policy.near_expiry_warning_days:
+            remaining_days = (credential.expires_at - now).total_seconds() / 86400
+            if remaining_days < self.policy.near_expiry_warning_days:
                 decisions.append(self._allow("G1-M03", "G1_PAT_LIFECYCLE_NEAR_EXPIRY_WARNING"))
             else:
                 decisions.append(self._allow("G1-M03", "G1_PAT_LIFECYCLE_VALID"))
@@ -271,7 +279,11 @@ class Gate1Evaluator:
                 return tuple(decisions + [self._deny("G1-M04", "G1_GHE_APPROVAL_UNVERIFIED")])
             if mode == "ALLOW_ORGS_TO_CONFIGURE" and enterprise_pat_policy.organization_approval == "UNKNOWN":
                 return tuple(decisions + [self._deny("G1-M04", "G1_GHE_APPROVAL_UNVERIFIED")])
-            required = (
+            public_read_exception = (
+                request.is_public_resource
+                and request.required_permissions == frozenset({"contents:read"})
+            )
+            required = not public_read_exception and (
                 mode == "REQUIRE_APPROVAL"
                 or (mode == "ALLOW_ORGS_TO_CONFIGURE"
                     and enterprise_pat_policy.organization_approval == "REQUIRE_ADMIN_APPROVAL")
