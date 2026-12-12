@@ -6,8 +6,12 @@ on:
     paths:
       - ".devcontainer/**"
       - ".github/workflows/devcontainer-validation.yml"
+      - "runtime-manifest.json"
+      - "scripts/runtime_diagnostics.cjs"
+      - "tests/runtime-diagnostics.test.cjs"
       - "package.json"
       - "package-lock.json"
+      - "requirements-ci.txt"
   workflow_dispatch:
 
 permissions:
@@ -19,7 +23,7 @@ concurrency:
 
 jobs:
   build-and-runtime:
-    name: Build image, run lifecycle, test runtime and port 3000
+    name: Build image, validate runtime boundaries and publish evidence
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -28,27 +32,37 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Python CI runtime
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
       - name: Install Dev Container CLI on runner
         run: npm install --global @devcontainers/cli
 
-      - name: Validate Dev Container contract
+      - name: Validate runtime manifest and Dev Container contract
         shell: bash
         run: |
           node <<'NODE'
           const fs = require('node:fs');
-          const c = JSON.parse(fs.readFileSync('.devcontainer/devcontainer.json', 'utf8'));
           const assert = require('node:assert/strict');
-          assert.equal(c.image, 'mcr.microsoft.com/devcontainers/javascript-node:22');
-          assert.equal(c.remoteUser, 'node');
-          assert.equal(c.postCreateCommand, 'npm install');
+          const c = JSON.parse(fs.readFileSync('.devcontainer/devcontainer.json', 'utf8'));
+          const m = JSON.parse(fs.readFileSync('runtime-manifest.json', 'utf8'));
+          assert.equal(m.schema_version, '1.0');
+          assert.equal(m.runtimes.node.major, 22);
+          assert.equal(m.runtimes.python.major_minor, '3.12');
+          assert.equal(c.image, m.devcontainer.image);
+          assert.equal(c.remoteUser, m.devcontainer.remote_user);
+          assert.equal(c.postCreateCommand, 'npm ci');
+          assert.equal(c.postCreateCommand, m.devcontainer.post_create_command);
           assert.deepEqual(c.forwardPorts, [3000]);
           assert.ok(c.appPort.includes('3000:3000'));
           assert.ok(c.features['ghcr.io/devcontainers/features/github-cli:1']);
           assert.ok(c.customizations.vscode.extensions.includes('dbaeumer.vscode-eslint'));
-          console.log('Dev Container contract validated: Node 22, node user, npm install, GitHub CLI feature, ESLint extension declaration, and port 3000.');
           NODE
+          python --version
 
-      - name: Build image and start Dev Container (runs postCreateCommand)
+      - name: Build image and start Dev Container (runs npm ci lifecycle)
         shell: bash
         run: |
           set -euo pipefail
@@ -60,7 +74,7 @@ jobs:
           test -s docker-port-3000.txt
           node -e "const r=require('./devcontainer-up.json'); if(r.outcome!=='success') { console.error(r.message || 'Dev Container setup failed'); process.exit(1); }"
 
-      - name: Verify container runtime, Node 22, npm install and project tests
+      - name: Verify effective container runtime and tests
         shell: bash
         run: |
           set -euo pipefail
@@ -78,6 +92,28 @@ jobs:
             npm run test:ci
           ' 2>&1 | tee container-runtime.log
 
+      - name: Generate source-bound sanitized diagnostic and integrity evidence
+        shell: bash
+        env:
+          SOURCE_COMMIT_SHA: ${{ github.sha }}
+          CI_PYTHON_VERSION: ${{ steps.setup-python.outputs.python-version }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          CONTAINER_ID="$(cat container-id.txt)"
+          PYTHON_VERSION="$(python --version 2>&1 | awk '{print $2}')"
+          docker exec \
+            -e SOURCE_COMMIT_SHA="$SOURCE_COMMIT_SHA" \
+            -e CI_PYTHON_VERSION="$PYTHON_VERSION" \
+            -e GITHUB_RUN_ID="$GITHUB_RUN_ID" \
+            -e GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" \
+            "$CONTAINER_ID" node scripts/runtime_diagnostics.cjs --output-dir /tmp/runtime-evidence
+          mkdir -p runtime-evidence
+          docker cp "$CONTAINER_ID:/tmp/runtime-evidence/." runtime-evidence/
+          cat runtime-evidence/runtime-diagnostics.json
+          (cd runtime-evidence && sha256sum --check SHA256SUMS.txt)
+
       - name: Verify HTTP listener through published host port 3000
         shell: bash
         run: |
@@ -93,11 +129,11 @@ jobs:
           grep -Fx "devcontainer-port-3000-ok" port-3000-response.txt
           docker ps --no-trunc > docker-ps.txt
 
-      - name: Upload build and runtime evidence
+      - name: Upload build, runtime, diagnostic and integrity evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: devcontainer-node22-evidence
+          name: devcontainer-node22-evidence-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             devcontainer-up.json
             devcontainer-build.log
@@ -105,6 +141,7 @@ jobs:
             docker-inspect.json
             docker-port-3000.txt
             container-runtime.log
+            runtime-evidence/
             port-3000-response.txt
             docker-ps.txt
           if-no-files-found: warn

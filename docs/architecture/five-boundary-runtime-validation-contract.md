@@ -1,9 +1,9 @@
 # Five-Boundary Runtime Validation Contract
 
-**Status:** Architecture/implementation baseline — **NOT ACCEPTED**  
+**Status:** Implemented on feature branch; **NOT ACCEPTED pending candidate CI and independent evidence review**  
 **Policy:** Fail closed; missing, stale, unverifiable, or contradictory evidence is a failure.  
-**Base commit inspected:** `9ec287bfaf800347a7c911effb2d59f1cd9b9bb5` (`main`, 2026-12-12)  
-**Scope:** Runtime configuration, dependency integrity, local runtime, diagnostic interface, and CI evidence for this repository.
+**Base commit:** `9ec287bfaf800347a7c911effb2d59f1cd9b9bb5` (`main`, 2026-12-12)  
+**Implementation branch:** `feat/five-boundary-runtime-validation-20261212`
 
 ## 1. Control flow
 
@@ -35,45 +35,25 @@ Each boundary consumes evidence from the preceding boundary. A downstream PASS m
 
 | Boundary | Required evidence | Acceptance condition | Failure behavior |
 |---|---|---|---|
-| Runtime Configuration | Dev Container definition; canonical Node and Python runtime manifest; CI runtime declarations; effective runtime versions | Declared and effective versions, user, lifecycle commands, and ports agree | FAIL; stop dependent validation |
-| Dependency Integrity | Node lockfile; exact Python dependency pins/lock; install logs; lockfile SHA-256 values | Clean, reproducible install succeeds from committed lock/pin files; hashes match the source revision | FAIL; do not continue to runtime acceptance |
-| Local Runtime | Container build/start result; effective remote user; Node/npm/Python versions; lifecycle result; smoke-test output | Container starts as configured and all required runtime checks succeed | FAIL; preserve logs and stop |
-| Diagnostic Interface | Sanitized machine-readable runtime report; source commit SHA; configuration and dependency hashes; per-check status | Report is schema-valid, tied to the tested source revision, contains no secrets, and is complete | FAIL; diagnostic evidence is unusable |
-| CI Evidence | JUnit XML; validation report; SHA-256 manifest; workflow/run identity; source commit SHA; artifact reference | Required CI jobs pass and every required artifact is present, non-empty, hash-verifiable, and revision-bound | REJECT acceptance |
+| Runtime Configuration | Dev Container definition; canonical runtime manifest; CI runtime declarations; effective runtime versions | Declared and effective versions, user, lifecycle commands, and ports agree | FAIL; stop dependent validation |
+| Dependency Integrity | Node lockfile; exact Python dependency pins; install logs; SHA-256 manifest | Clean reproducible install succeeds; hashes match the tested source revision | FAIL; do not continue |
+| Local Runtime | Container build/start result; effective remote user; Node/npm/Python versions; lifecycle result; smoke-test output | Container starts as configured and required runtime checks succeed | FAIL; preserve logs and stop |
+| Diagnostic Interface | Sanitized JSON report; source SHA; config/dependency hashes; per-check status | Schema-valid, revision-bound, complete, and contains no secrets | FAIL; evidence unusable |
+| CI Evidence | JUnit XML; diagnostic JSON; validation report; SHA-256 manifest; run identity; source SHA; artifact reference | Required CI jobs pass and all required artifacts are present, non-empty, hash-verifiable, and revision-bound | REJECT acceptance |
 
-## 3. Repository mapping and baseline assessment
+## 3. Implementation on this branch
 
-The following observations were made from the public repository at the base commit above. They describe repository configuration, not a claim that a fresh local or production runtime was executed.
-
-| Boundary | Existing implementation | Baseline assessment |
+| Boundary | Implementation | Evidence emitted / checked |
 |---|---|---|
-| Runtime Configuration | `.devcontainer/devcontainer.json` selects `mcr.microsoft.com/devcontainers/javascript-node:22` and `remoteUser: node`; `.github/workflows/governed-ci.yml` configures Node 22 and Python 3.12 | PARTIAL — versions are declared in multiple files; no single machine-readable runtime manifest is yet enforced |
-| Dependency Integrity | `package-lock.json`; `requirements-ci.txt` exact pins; governed CI uses `npm ci` and pinned Python requirements | PARTIAL — Dev Container `postCreateCommand` currently uses `npm install`; no common lockfile hash manifest is validated across both install paths |
-| Local Runtime | `.github/workflows/devcontainer-validation.yml` builds/starts the container, checks the `node` user, Node/npm, GitHub CLI, installed packages, Node smoke tests, and port 3000 | PARTIAL — workflow defines the checks, but a passing run for the candidate revision is required; the port check is an ephemeral HTTP smoke server, not an application health endpoint |
-| Diagnostic Interface | Workflow emits build/runtime logs and container inspection files | NOT VERIFIED — no standardized, schema-versioned, sanitized runtime diagnostic report is currently established |
-| CI Evidence | `governed-ci.yml` uploads JUnit and verification reports; Dev Container workflow uploads runtime logs | PARTIAL — artifact presence and job result must be checked for the candidate SHA; the Dev Container artifact does not yet provide one consolidated source-bound diagnostic/hash manifest |
+| Runtime Configuration | `runtime-manifest.json` defines Node 22, Python 3.12 CI runner, Dev Container image, remote user, and install command; workflow compares manifest and Dev Container values | Manifest contract assertions; effective Node/Python versions |
+| Dependency Integrity | Dev Container `postCreateCommand` changed to `npm ci`; existing `package-lock.json` and exact Python pins retained | npm lockfile v3 check; lockfile and dependency-manifest SHA-256 |
+| Local Runtime | Existing Dev Container build/start, user, Node/npm, GitHub CLI, npm dependency tree, Node tests, and port-3000 smoke checks retained | Build/runtime logs and per-check diagnostic results |
+| Diagnostic Interface | `scripts/runtime_diagnostics.cjs` emits schema-versioned sanitized JSON and JUnit XML; missing source SHA or failed checks produce FAIL | `runtime-diagnostics.json`, `runtime-diagnostics.xml` |
+| CI Evidence | Dev Container workflow binds report to `github.sha`, run ID, and attempt; hashes report, JUnit, and input manifests; verifies checksums before upload | `SHA256SUMS.txt` and Actions artifact `devcontainer-node22-evidence-<run>-<attempt>` |
 
-### Baseline evidence locations
+The diagnostic is a runtime CLI, not an application health endpoint. Port 3000 remains an ephemeral HTTP smoke server and is not represented as application health.
 
-- `.devcontainer/devcontainer.json`
-- `.github/workflows/devcontainer-validation.yml`
-- `.github/workflows/governed-ci.yml`
-- `requirements-ci.txt`
-- `package-lock.json`
-- `docs/ci-verification-contract.md`
-- `scripts/ci_extra_checks.py`
-
-## 4. Required implementation sequence
-
-1. **Runtime manifest:** introduce one versioned machine-readable manifest for Node, Python, Dev Container image, remote user, and lifecycle/install commands. CI must compare workflow and Dev Container settings against it.
-2. **Dependency integrity:** make the Dev Container lifecycle use `npm ci`; retain exact Python pins or adopt a fully hashed Python lock strategy. Generate SHA-256 values for the committed dependency manifests and verify them against the tested revision.
-3. **Local runtime:** retain the current container build/start checks; validate effective runtime versions and lifecycle completion. Do not treat an ephemeral port smoke server as application health.
-4. **Diagnostic interface:** add a deterministic CLI diagnostic that emits schema-versioned JSON containing only non-secret runtime facts, check outcomes, source commit SHA, and configuration/lockfile hashes. Missing source identity or required fields must fail.
-5. **CI evidence:** publish JUnit XML, diagnostic JSON, validation report, and SHA-256 manifest as immutable workflow artifacts. Bind every report to `GITHUB_SHA`, workflow run ID, and run attempt.
-6. **Independent acceptance:** verify the artifact download, hashes, source revision, required job conclusions, and acceptance policy independently of the workflow that generated them.
-7. **Authorized release:** only after independent acceptance and an explicit environment-specific release authorization may deployment proceed.
-
-## 5. Fail-closed state model
+## 4. Evidence and acceptance rules
 
 Allowed boundary states:
 
@@ -82,26 +62,29 @@ Allowed boundary states:
 - `FAIL`: a check failed or evidence is contradictory.
 - `NOT_VERIFIED`: evidence is unavailable, incomplete, stale, or cannot be independently checked.
 
-Only five consecutive `PASS` boundary results may be submitted for independent acceptance. Any `FAIL` or `NOT_VERIFIED` blocks acceptance. CI success alone does not imply independent acceptance or deployment authorization.
+The diagnostic currently evaluates nine checks: source commit SHA, Node major version, remote user, Dev Container image, lifecycle install command, Node lockfile v3/hash, Python CI runner version, `node_modules` presence, and `npm ls --depth=0`.
 
-## 6. Security and evidence requirements
+Only five consecutive PASS boundary results may be submitted for independent acceptance. Any FAIL or NOT_VERIFIED blocks acceptance. CI success alone does not imply independent acceptance or deployment authorization.
 
-- Keep `main` read-only for implementation; all changes belong on a feature branch.
-- Use least-privilege CI permissions and pin third-party Actions to full commit SHAs.
-- Do not print environment variables, tokens, credentials, or secret-bearing configuration in diagnostics.
-- Hash the exact bytes of each evidence file; record the hash algorithm and relative artifact path.
-- Record the source commit SHA, workflow run ID, and run attempt in the report.
-- Never synthesize a PASS when a command, report, artifact, or hash is missing.
-- Preserve failed-run evidence for diagnosis; do not overwrite previously archived evidence.
+## 5. Remaining limitations
 
-## 7. Deployment gate
+- Python requirements are exact-version pinned but are not yet a fully hash-locked requirements set.
+- Independent artifact download and verification must still be performed against the candidate workflow run.
+- No application service/health endpoint is configured; the port test is only a container networking smoke test.
+- Branch protection could not be independently read through the current GitHub integration; its enforcement state remains NOT_VERIFIED.
+- No deployment target, environment name, release workflow, or environment-specific approval/credential contract was established. Deployment remains BLOCKED.
 
-No deployment target, environment name, release workflow, or environment-specific approval/credential contract was established during this repository inspection. Therefore deployment is **BLOCKED**, not implicitly authorized by a successful feature-branch commit or CI run.
+## 6. Security requirements
 
-Before deployment, the release owner must identify the target environment and service, provide the applicable deployment workflow/endpoint, and confirm the required environment protection and approval policy. No production deployment is part of this change.
+- Keep `main` read-only; implementation changes remain on a feature branch.
+- Keep CI permissions least-privilege and pin third-party Actions to full commit SHAs.
+- Diagnostics must not print environment variables, tokens, credentials, or secret-bearing configuration.
+- Hash exact evidence bytes and bind reports to source SHA, workflow run ID, and run attempt.
+- Never synthesize PASS when a command, report, artifact, or hash is missing.
+- Preserve failed-run evidence for diagnosis; do not overwrite archived evidence.
 
-## 8. Current decision
+## 7. Current decision
 
-**Overall status: BLOCKED / NOT ACCEPTED.**
+**Overall status: NOT ACCEPTED; deployment BLOCKED.**
 
-The repository already has useful CI and Dev Container checks, but the runtime manifest, strict Dev Container dependency installation, consolidated diagnostic interface, and source-bound evidence manifest remain implementation work. This contract records the acceptance boundary; it does not claim those missing controls have already been implemented or tested.
+The feature branch contains the runtime manifest, lockfile-based Dev Container install, executable diagnostic, tests, and CI artifact integration. Acceptance remains pending the new candidate CI run and independent evidence review. Deployment additionally requires a named target environment and its approval/credential contract.

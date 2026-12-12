@@ -3,6 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test:ci": "node tests/node-client.test.cjs"
+    "test:ci": "node tests/node-client.test.cjs && node tests/runtime-diagnostics.test.cjs"
   }
 }
