@@ -1,0 +1,30 @@
+{
+  "archive_name": "github-actions-evidence-reorganized.zip",
+  "archive_sha256": "3b3656719170cf9a81767147bb499da13858cd6045bbcf31cdc68ce8ab594343",
+  "archive_size_bytes": 26667,
+  "source_archive": {
+    "name": "logs_131872779568.zip",
+    "size_bytes": 11151,
+    "sha256": "9dce3149523c0c9fdbdd0e54fc7418b85e0913b2b9a2db629e0467e25e77b6f5"
+  },
+  "source_entry_count": 2,
+  "source_entries": [
+    {
+      "original_path": "0_Runtime, integration, and evidence verification.txt",
+      "size_bytes": 39222,
+      "sha256": "c131587e15234690056ebb7a3cad4c531330ed8ce4a6cfc96866d012388a0258",
+      "organized_copy_path": "01-workflow-runs/2026-12-11/runtime-integration-evidence/execution.log"
+    },
+    {
+      "original_path": "Runtime, integration, and evidence verification/system.txt",
+      "size_bytes": 844,
+      "sha256": "2cb7e315d6ad41a18ab7c3cc4c174bbdb19f008cc7dcdd45f861a4226a5abcbf",
+      "organized_copy_path": "01-workflow-runs/2026-12-11/runtime-integration-evidence/runner-system.log"
+    }
+  ],
+  "duplicate_analysis": {
+    "source_exact_duplicate_pairs": 0,
+    "note": "The two source files have distinct SHA-256 hashes. The ZIP preserves original paths as well as standardized copies."
+  },
+  "verification_scope": "ZIP file SHA-256 confirmed locally; repository commit contains this manifest and summary, not the binary ZIP."
+}
