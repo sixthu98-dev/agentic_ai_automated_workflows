@@ -198,7 +198,14 @@ class Gate1Evaluator:
             mode = (enterprise_pat_policy.fine_grained_access
                     if request.credential_type == "fine_grained_pat"
                     else enterprise_pat_policy.classic_access)
-            if mode == "UNKNOWN":
+            if (
+                enterprise_pat_policy.observed_at is None
+                or enterprise_pat_policy.observed_at.tzinfo is None
+                or enterprise_pat_policy.observed_at > now
+                or (now - enterprise_pat_policy.observed_at).total_seconds()
+                   > self.policy.max_evidence_age_seconds
+                or mode == "UNKNOWN"
+            ):
                 return tuple(decisions + [self._deny("G1-M02", "G1_GHE_PAT_POLICY_UNVERIFIED")])
             if mode == "RESTRICT":
                 return tuple(decisions + [self._deny("G1-M02", "G1_GHE_PAT_ACCESS_RESTRICTED")])
@@ -230,24 +237,28 @@ class Gate1Evaluator:
                                      credential.credential_fingerprint))
 
         # G1-M03 — PAT lifecycle; App-token expires_at is type-specific.
-        if credential.expires_at is None or credential.expires_at.tzinfo is None:
-            return tuple(decisions + [self._deny(
-                "G1-M03", "G1_PAT_LIFECYCLE_EXPIRY_MISSING"
-                if request.credential_type in _PAT_TYPES else "G1_APP_TOKEN_EXPIRY_MISSING"
-            )])
-        if credential.expires_at <= now:
-            return tuple(decisions + [self._deny(
-                "G1-M03", "G1_PAT_LIFECYCLE_EXPIRED"
-                if request.credential_type in _PAT_TYPES else "G1_APP_TOKEN_EXPIRED"
-            )])
-        if request.credential_type in _PAT_TYPES:
+        if request.credential_type == "fine_grained_pat" and credential.expires_at is None:
+            return tuple(decisions + [self._deny("G1-M03", "G1_PAT_LIFECYCLE_EXPIRY_MISSING")])
+        if request.credential_type == "github_app_installation" and credential.expires_at is None:
+            return tuple(decisions + [self._deny("G1-M03", "G1_APP_TOKEN_EXPIRY_MISSING")])
+        if credential.expires_at is not None:
+            if credential.expires_at.tzinfo is None:
+                return tuple(decisions + [self._deny("G1-M03", "G1_PAT_LIFECYCLE_EXPIRY_INVALID")])
+            if credential.expires_at <= now:
+                return tuple(decisions + [self._deny(
+                    "G1-M03", "G1_PAT_LIFECYCLE_EXPIRED"
+                    if request.credential_type in _PAT_TYPES else "G1_APP_TOKEN_EXPIRED"
+                )])
+        if request.credential_type == "fine_grained_pat":
             age_days = (credential.expires_at - credential.observed_at).total_seconds() / 86400
-            if request.credential_type == "fine_grained_pat" and age_days > self.policy.max_pat_age_days:
+            if age_days > self.policy.max_pat_age_days:
                 return tuple(decisions + [self._deny("G1-M03", "G1_PAT_LIFECYCLE_MAX_AGE_EXCEEDED")])
             if age_days < self.policy.near_expiry_warning_days:
                 decisions.append(self._allow("G1-M03", "G1_PAT_LIFECYCLE_NEAR_EXPIRY_WARNING"))
             else:
                 decisions.append(self._allow("G1-M03", "G1_PAT_LIFECYCLE_VALID"))
+        elif request.credential_type == "classic_pat":
+            decisions.append(self._allow("G1-M03", "G1_CLASSIC_PAT_LIFECYCLE_VALID"))
         else:
             decisions.append(self._allow("G1-M03", "G1_APP_TOKEN_LIFECYCLE_VALID"))
 
@@ -257,6 +268,8 @@ class Gate1Evaluator:
                 return tuple(decisions + [self._deny("G1-M04", "G1_GHE_APPROVAL_UNVERIFIED")])
             mode = enterprise_pat_policy.fine_grained_approval
             if mode == "UNKNOWN":
+                return tuple(decisions + [self._deny("G1-M04", "G1_GHE_APPROVAL_UNVERIFIED")])
+            if mode == "ALLOW_ORGS_TO_CONFIGURE" and enterprise_pat_policy.organization_approval == "UNKNOWN":
                 return tuple(decisions + [self._deny("G1-M04", "G1_GHE_APPROVAL_UNVERIFIED")])
             required = (
                 mode == "REQUIRE_APPROVAL"
