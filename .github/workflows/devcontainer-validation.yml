@@ -80,7 +80,7 @@ jobs:
         run: |
           set -euo pipefail
           CONTAINER_ID="$(cat container-id.txt)"
-          docker exec "$CONTAINER_ID" sh -lc '
+          docker exec --user node --workdir /workspaces/agentic_ai_automated_workflows "$CONTAINER_ID" sh -lc '
             set -eu
             test "$(id -un)" = "node"
             node -e "if (process.versions.node.split('.')[0] !== '22') process.exit(1)"
@@ -103,7 +103,7 @@ jobs:
           set -euo pipefail
           CONTAINER_ID="$(cat container-id.txt)"
           PYTHON_VERSION="$(python --version 2>&1 | awk '{print $2}')"
-          docker exec \
+          docker exec --user node --workdir /workspaces/agentic_ai_automated_workflows \
             -e SOURCE_COMMIT_SHA="$SOURCE_COMMIT_SHA" \
             -e CI_PYTHON_VERSION="$PYTHON_VERSION" \
             -e GITHUB_RUN_ID="$GITHUB_RUN_ID" \
@@ -119,7 +119,7 @@ jobs:
         run: |
           set -euo pipefail
           CONTAINER_ID="$(cat container-id.txt)"
-          docker exec -d "$CONTAINER_ID" node -e "require('node:http').createServer((req,res)=>{res.end('devcontainer-port-3000-ok')}).listen(3000,'0.0.0.0')"
+          docker exec --user node --workdir /workspaces/agentic_ai_automated_workflows -d "$CONTAINER_ID" node -e "require('node:http').createServer((req,res)=>{res.end('devcontainer-port-3000-ok')}).listen(3000,'0.0.0.0')"
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:3000/ > port-3000-response.txt; then
               break
