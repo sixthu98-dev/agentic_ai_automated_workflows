@@ -1,7 +1,7 @@
 {
   "name": "Node.js App Environment",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
-  "remoteUser": "vscode",
+  "remoteUser": "node",
   "features": {
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
