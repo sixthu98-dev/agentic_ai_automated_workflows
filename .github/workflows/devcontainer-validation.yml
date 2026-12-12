@@ -67,7 +67,7 @@ jobs:
           CONTAINER_ID="$(cat container-id.txt)"
           docker exec "$CONTAINER_ID" sh -lc '
             set -eu
-            test "$(node -p "process.versions.node.split(\".\")[0]")" = "22"
+            node -e "if (process.versions.node.split('.')[0] !== '22') process.exit(1)"
             node --version
             npm --version
             command -v gh
