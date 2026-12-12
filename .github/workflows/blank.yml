@@ -1,36 +1,131 @@
-# This is a basic workflow to help you get started with Actions
+name: WorkOS SSO Runtime Verification
 
-name: CI
-
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    branches: [ "main" ]
+    branches:
+      - feat/workos-sso-runtime-acceptance-20261211
   pull_request:
-    branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches:
+      - main
+      - docs/workos-sso-architecture-acceptance-20261211
   workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  contents: read
+
+concurrency:
+  group: workos-sso-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  bootstrap-lockfile:
+    name: Bootstrap npm lockfile on the feature branch only
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/workos-sso-runtime-acceptance-20261211'
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
+    permissions:
+      contents: write
+    outputs:
+      created: ${{ steps.check.outputs.created }}
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
-
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
-
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      - name: Checkout isolated feature branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: feat/workos-sso-runtime-acceptance-20261211
+      - name: Check whether the committed lockfile exists
+        id: check
+        shell: bash
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          if [ -s package-lock.json ]; then
+            echo "created=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Setup Node.js
+        if: steps.check.outputs.created == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - name: Generate lockfile, verify npm ci, and record top-level resolution
+        if: steps.check.outputs.created == 'true'
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          test -s package-lock.json
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls --depth=0
+      - name: Commit generated lockfile to the isolated feature branch
+        if: steps.check.outputs.created == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "build(deps): commit reproducible npm lockfile"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+  verify:
+    name: Runtime, integration, and evidence verification
+    needs: bootstrap-lockfile
+    if: always() && (needs.bootstrap-lockfile.result == 'skipped' || needs.bootstrap-lockfile.outputs.created == 'false')
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      postgres:
+        image: postgres:16.6-alpine
+        env:
+          POSTGRES_DB: sso_app
+          POSTGRES_USER: sso_app
+          POSTGRES_PASSWORD: sso_app_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sso_app -d sso_app"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_REDIS_URL: redis://127.0.0.1:6379
+      TEST_DATABASE_URL: postgres://sso_app:sso_app_ci@127.0.0.1:5432/sso_app
+      DATABASE_URL: postgres://sso_app:sso_app_ci@127.0.0.1:5432/sso_app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Clean reproducible install
+        run: npm ci --no-audit --no-fund
+      - name: Apply database schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/001_identity_security.sql
+      - name: Validate JavaScript syntax
+        run: npm run check
+      - name: Execute runtime and integration tests
+        id: tests
+        continue-on-error: true
+        run: npm run test:ci
+      - name: Write run provenance
+        if: always()
+        env:
+          TEST_RESULT: ${{ steps.tests.outcome }}
+        run: npm run evidence:metadata
+      - name: Upload JUnit and provenance evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: workos-sso-evidence-${{ github.run_id }}
+          path: |
+            artifacts/test-evidence/
+            package-lock.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Fail the job when runtime tests fail
+        if: steps.tests.outcome == 'failure'
+        run: exit 1
