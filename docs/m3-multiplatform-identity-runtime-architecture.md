@@ -243,7 +243,7 @@ No provider production execution is enabled by completing this document or mergi
 
 - SPIFFE concepts and SVID guidance: https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/
 - SPIRE architecture, node and workload attestation: https://spiffe.io/docs/latest/spire-about/spire-concepts/
-- AWS IAM OIDC/ST​​S condition context: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html
+- AWS IAM OIDC/STS condition context: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html
 - AWS STS OIDC federation controls (announced 8 December 2026): https://aws.amazon.com/about-aws/whats-new/2026/12/sts-oidc-federation-controls/
 - Microsoft Entra Workload ID on AKS: https://learn.microsoft.com/azure/aks/workload-identity-overview
 - Azure Managed Identity in AKS: https://learn.microsoft.com/en-us/azure/aks/managed-identity-overview
