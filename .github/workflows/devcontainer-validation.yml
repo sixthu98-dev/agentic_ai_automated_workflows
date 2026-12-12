@@ -1,0 +1,110 @@
+name: Dev Container Node.js 22 Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".devcontainer/**"
+      - ".github/workflows/devcontainer-validation.yml"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devcontainer-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-runtime:
+    name: Build image, run lifecycle, test runtime and port 3000
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Install Dev Container CLI on runner
+        run: npm install --global @devcontainers/cli
+
+      - name: Validate Dev Container contract
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const c = JSON.parse(fs.readFileSync('.devcontainer/devcontainer.json', 'utf8'));
+          const assert = require('node:assert/strict');
+          assert.equal(c.image, 'mcr.microsoft.com/devcontainers/javascript-node:22');
+          assert.equal(c.remoteUser, 'vscode');
+          assert.equal(c.postCreateCommand, 'npm install');
+          assert.deepEqual(c.forwardPorts, [3000]);
+          assert.ok(c.appPort.includes('3000:3000'));
+          assert.ok(c.features['ghcr.io/devcontainers/features/github-cli:1']);
+          assert.ok(c.customizations.vscode.extensions.includes('dbaeumer.vscode-eslint'));
+          console.log('Dev Container contract validated: Node 22, npm install, GitHub CLI feature, ESLint extension declaration, and port 3000.');
+          NODE
+
+      - name: Build image and start Dev Container (runs postCreateCommand)
+        shell: bash
+        run: |
+          set -euo pipefail
+          devcontainer up --workspace-folder . --log-level debug > devcontainer-up.json 2> devcontainer-build.log
+          node -e "const r=require('./devcontainer-up.json'); if(r.outcome!=='success'||!r.containerId) process.exit(1); console.log('containerId='+r.containerId)"
+          CONTAINER_ID="$(node -e "process.stdout.write(require('./devcontainer-up.json').containerId)")"
+          echo "$CONTAINER_ID" > container-id.txt
+          docker inspect "$CONTAINER_ID" > docker-inspect.json
+          docker port "$CONTAINER_ID" 3000/tcp | tee docker-port-3000.txt
+          test -s docker-port-3000.txt
+
+      - name: Verify container runtime, Node 22, npm install and project tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          CONTAINER_ID="$(cat container-id.txt)"
+          docker exec "$CONTAINER_ID" sh -lc '
+            set -eu
+            test "$(node -p "process.versions.node.split(\".\")[0]")" = "22"
+            node --version
+            npm --version
+            command -v gh
+            gh --version
+            test -d node_modules
+            npm ls --depth=0
+            npm run test:ci
+          ' 2>&1 | tee container-runtime.log
+
+      - name: Verify HTTP listener through published host port 3000
+        shell: bash
+        run: |
+          set -euo pipefail
+          CONTAINER_ID="$(cat container-id.txt)"
+          docker exec -d "$CONTAINER_ID" node -e "require('node:http').createServer((req,res)=>{res.end('devcontainer-port-3000-ok')}).listen(3000,'0.0.0.0')"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/ > port-3000-response.txt; then
+              break
+            fi
+            sleep 1
+          done
+          grep -Fx "devcontainer-port-3000-ok" port-3000-response.txt
+          docker ps --no-trunc > docker-ps.txt
+
+      - name: Upload build and runtime evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: devcontainer-node22-evidence
+          path: |
+            devcontainer-up.json
+            devcontainer-build.log
+            container-id.txt
+            docker-inspect.json
+            docker-port-3000.txt
+            container-runtime.log
+            port-3000-response.txt
+            docker-ps.txt
+          if-no-files-found: warn
+          retention-days: 14
