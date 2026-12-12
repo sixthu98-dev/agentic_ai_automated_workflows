@@ -67,3 +67,16 @@ print(answer)
 - Unit tests use an injected fake client; they verify request shape, response validation, route denial and dispatch without making external network calls.
 - This change does not claim a live Perplexity API call has succeeded. A live smoke test requires a separately provisioned secret and explicit runtime execution.
 - Timeouts, retries, streaming, usage accounting and durable request/audit persistence remain separate follow-up capabilities; they are not silently implied by this adapter.
+
+
+## Actual SDK HTTP mock verification
+
+The provider accepts an optional injected `http_client` so the actual OpenAI SDK can be exercised with an HTTPX2 `MockTransport`. The SDK constructs the HTTP request, attaches the bearer header, serializes the chat-completions payload, parses the response, and raises its native authentication exception for a mocked 401 response. IPL route denial is tested before the mock transport is invoked.
+
+CI pins `openai==3.66.0` and `httpx2==2.18.1`. The tests use a synthetic test-only API-key string and an in-process transport; they do not resolve production credentials or make a live provider call.
+
+Evidence classification:
+- SDK HTTP mock path: testable / CI-verifiable.
+- Live provider connectivity: NOT PERFORMED.
+- Runtime credential verification: PENDING.
+- Production runtime acceptance: NOT APPROVED.
