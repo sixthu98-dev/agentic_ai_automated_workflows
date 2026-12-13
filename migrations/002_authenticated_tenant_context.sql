@@ -71,9 +71,9 @@ BEGIN
         RETURN NULL;
     END IF;
 
-    signed_payload := context_tenant || E'\\n' || context_principal || E'\\n'
-        || issued_at_epoch::TEXT || E'\\n' || context_nonce || E'\\n'
-        || context_key_id || E'\\n1';
+    signed_payload := context_tenant || chr(10) || context_principal || chr(10)
+        || issued_at_epoch::TEXT || chr(10) || context_nonce || chr(10)
+        || context_key_id || chr(10) || '1';
 
     expected_signature := public.hmac(
         convert_to(signed_payload, 'UTF8'), signing_key, 'sha256'
