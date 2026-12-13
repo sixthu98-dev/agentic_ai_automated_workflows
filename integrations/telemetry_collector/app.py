@@ -12,7 +12,14 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StrictStr, field_validator, model_validator
+
+
+SUPPORTED_PROVIDERS = frozenset({"perplexity"})
+SUPPORTED_TASK_TYPES = frozenset({"chat_completion"})
+MODEL_IDENTIFIER_PATTERN = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}/[A-Za-z0-9][A-Za-z0-9._-]{0,119}"
+)
 
 
 class TelemetryIngestRequest(BaseModel):
@@ -25,12 +32,33 @@ class TelemetryIngestRequest(BaseModel):
     operation_success: StrictBool
     error_type: StrictStr | None = Field(default=None, max_length=100)
 
-    @field_validator("provider", "model", "task_type")
+    @field_validator("provider")
     @classmethod
-    def reject_blank_strings(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("field must not be blank")
+    def validate_provider_identifier(cls, value: str) -> str:
+        if value not in SUPPORTED_PROVIDERS:
+            raise ValueError("provider is not in the telemetry allowlist")
         return value
+
+    @field_validator("model")
+    @classmethod
+    def validate_model_identifier(cls, value: str) -> str:
+        if not MODEL_IDENTIFIER_PATTERN.fullmatch(value):
+            raise ValueError("model must use a provider/model identifier")
+        return value
+
+    @field_validator("task_type")
+    @classmethod
+    def validate_task_type(cls, value: str) -> str:
+        if value not in SUPPORTED_TASK_TYPES:
+            raise ValueError("task_type is not in the telemetry allowlist")
+        return value
+
+    @model_validator(mode="after")
+    def validate_model_provider_namespace(self) -> "TelemetryIngestRequest":
+        model_provider = self.model.split("/", maxsplit=1)[0].lower()
+        if model_provider != self.provider:
+            raise ValueError("model namespace must match provider")
+        return self
 
     @field_validator("error_type")
     @classmethod
