@@ -14,6 +14,8 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StrictStr, field_validator, model_validator
 
+from integrations.http_error_sanitization import add_validation_error_sanitizer
+
 
 SUPPORTED_PROVIDERS = frozenset({"perplexity"})
 SUPPORTED_TASK_TYPES = frozenset({"chat_completion"})
@@ -90,6 +92,7 @@ def create_app(*, db_path: str | Path | None = None, api_key: str | None = None)
         )
 
     app = FastAPI(title="ITGSNP Telemetry Collector", version="1.0.0")
+    add_validation_error_sanitizer(app)
     app.state.db_path = str(resolved_path)
 
     def require_api_key(authorization: Annotated[str | None, Header()] = None) -> None:
