@@ -51,6 +51,90 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  postgresql-force-rls-integration:
+    name: postgresql-force-rls-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: claim_check_test
+          POSTGRES_USER: postgres
+          # Test-only service password; this container exists only for this job.
+          POSTGRES_PASSWORD: ci-local-postgres-admin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d claim_check_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL integration dependencies
+        run: python -m pip install --disable-pip-version-check --requirement requirements-integration.txt
+      - name: Provision restricted runtime role and apply migration
+        shell: bash
+        env:
+          PGPASSWORD: ci-local-postgres-admin
+        run: |
+          set -euo pipefail
+          APP_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$APP_PASSWORD"
+
+          psql --no-psqlrc --set=ON_ERROR_STOP=1 \
+            --host=127.0.0.1 --username=postgres --dbname=claim_check_test \
+            --set=app_password="$APP_PASSWORD" \
+            --command="CREATE ROLE claim_check_ci LOGIN PASSWORD :'app_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;"
+
+          psql --no-psqlrc --set=ON_ERROR_STOP=1 \
+            --host=127.0.0.1 --username=postgres --dbname=claim_check_test \
+            --file=migrations/001_claim_check_rls.sql
+
+          psql --no-psqlrc --set=ON_ERROR_STOP=1 \
+            --host=127.0.0.1 --username=postgres --dbname=claim_check_test \
+            --command="GRANT USAGE ON SCHEMA public TO claim_check_ci; GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE claim_check_artifacts TO claim_check_ci;"
+
+          echo "::add-mask::$APP_PASSWORD"
+          echo "DATABASE_URL=postgresql://claim_check_ci:$APP_PASSWORD@127.0.0.1:5432/claim_check_test" >> "$GITHUB_ENV"
+      - name: Execute FORCE RLS integration tests and collect evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/postgresql-rls
+
+          psql "$DATABASE_URL" --no-psqlrc --tuples-only --no-align \
+            --command="SHOW server_version" \
+            > artifacts/postgresql-rls/postgresql-version.txt
+
+          sha256sum migrations/001_claim_check_rls.sql \
+            > artifacts/postgresql-rls/migration.sha256
+
+          printf 'repository=%s\ncommit_sha=%s\nrun_id=%s\nrun_attempt=%s\nexecuted_at_utc=%s\n' \
+            "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" \
+            "$GITHUB_RUN_ATTEMPT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > artifacts/postgresql-rls/run-metadata.txt
+
+          pytest -v -m integration \
+            tests/integration/test_claim_check_rls.py \
+            --junitxml=artifacts/postgresql-rls/pytest.xml
+      - name: Upload PostgreSQL RLS verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: postgresql-force-rls-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/postgresql-rls/
+          if-no-files-found: error
+          retention-days: 14
+
   full-regression:
     name: full-regression
     runs-on: ubuntu-latest
