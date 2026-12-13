@@ -56,6 +56,15 @@ def test_broker_authenticates_maps_signs_and_verifies_with_postgres() -> None:
     broker = _broker()
     app = create_app(broker=broker, service_token="ci-broker-service-token")
     try:
+        # Seed stale session-level state. Returning this backend to the pool must
+        # run RESET ALL before the broker reuses it for the authenticated request.
+        with broker._pool.connection() as connection:
+            with connection.transaction():
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT set_config('app.current_tenant_id', %s, false)",
+                        ("stale-session-tenant",),
+                    )
         with TestClient(app) as client:
             response = client.post(
                 "/v1/tenant-context/inspect",
