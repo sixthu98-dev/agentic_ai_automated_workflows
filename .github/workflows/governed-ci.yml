@@ -151,6 +151,7 @@ jobs:
 
           pytest -v -m integration \
             tests/integration/test_claim_check_rls.py \
+            tests/integration/test_trusted_connection_broker.py \
             --junitxml=artifacts/postgresql-rls/pytest.xml
       - name: Upload PostgreSQL RLS verification evidence
         if: always()
