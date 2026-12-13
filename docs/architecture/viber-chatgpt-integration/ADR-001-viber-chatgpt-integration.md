@@ -81,3 +81,43 @@ No endpoint, SDK, authentication scheme, or delivery guarantee is prescribed unt
 
 - Viber reference supplied for discovery: https://www.viber.com/ai_agent_chat_gpt_tab
 - Repository governance baseline: IPL decision-making and Orchestrator-integrated Tool Governance Gateway invariants.
+
+
+## Provider contract verification findings (2026-12-13)
+
+Official Viber documentation confirms two distinct integration paths. They must not be conflated:
+
+1. **Viber-native ChatGPT experience.** Viber documents a ChatGPT Tab and other ChatGPT-powered features provided through its own integration with OpenAI. Availability may vary by region and Viber version. This confirms the existence of a Viber product experience; it does not grant third-party developers access to that native tab or establish an API for embedding an equivalent tab.
+2. **Independent Viber Bot API.** Viber documents a separate Bot/Public Account API. Bot creation has been on commercial terms since 2024-02-05. The documented integration requires an active bot, an account authentication token, and an HTTPS webhook.
+
+Verified Bot API contract facts:
+- Outbound API requests use the account-level `X-Viber-Auth-Token` header.
+- Inbound callbacks carry `X-Viber-Content-Signature`, documented as HMAC-SHA256 over the callback JSON using the authentication token as key.
+- Webhook URLs require a trusted, valid SSL certificate.
+- Callback delivery is retried up to 10 times until HTTP 200, with documented exponential intervals. This is retry behavior, not an exactly-once guarantee.
+- `send_message` is limited to subscribed users and has a documented 30 KB maximum total JSON request size.
+- The documented token is an account authentication token; the reviewed Bot API pages do not establish OAuth scopes or per-user delegated authorization.
+
+Security implementation implications:
+- Verify callback authenticity against the exact received request body before trusting or processing the event; use constant-time signature comparison and never log the token.
+- Add durable event deduplication and bounded processing because provider retries can repeat callbacks. Do not infer a provider replay-protection window that the documentation does not specify.
+- Treat the account token as a high-impact secret; keep it in managed secret storage with restricted access and a documented rotation/revocation process.
+- Model subscription state and outbound payload-size limits explicitly. Reconcile uncertain delivery rather than claiming exactly-once delivery.
+
+Privacy boundary:
+- Viber's AI-on-Viber support article describes data handling for Viber's native ChatGPT-powered features, including information sent to OpenAI, hashed Viber user identifiers, timestamps, approximate regional information, retention, and the distinction between connected ChatGPT accounts and anonymous use.
+- Those statements apply to the native Viber AI experience described by that article. They must **not** be treated as the privacy, retention, or data-processing terms for a separately operated third-party Viber Bot. The independent bot integration still requires review of the applicable commercial agreement, data-processing terms, user notice/consent, retention/deletion, residency, and subprocessors.
+
+Current gate result:
+- Native ChatGPT feature existence: **Verified**.
+- Independent Bot API existence and documented technical basics: **Verified**.
+- Commercial eligibility/approval for this project: **Not verified**.
+- Project-specific contractual permissions, data-processing terms, regional availability, quotas, and operational support: **Not verified**.
+- Security/privacy review: **Preliminary document review only; formal approval pending**.
+- Architecture review and acceptance verification: **Pending**.
+
+### Official sources
+- Viber AI on Viber (native ChatGPT features and data handling): https://help.viber.com/hc/en-us/articles/31738053588509-AI-on-Viber
+- Viber REST API (authentication, webhook, message constraints, callbacks): https://developers.viber.com/rest/
+- Viber Bot API documentation index (commercial bot creation terms): https://developers.viber.com/docs/all/
+- Viber ChatGPT product page: https://www.viber.com/en/chatgpt/
