@@ -28,7 +28,7 @@ class SignedTenantContext:
 
 def _payload(*, tenant_id: str, principal_id: str, issued_at: int, nonce: str, key_id: str) -> bytes:
     values = (tenant_id, principal_id, str(issued_at), nonce, key_id, "1")
-    return "\\n".join(values).encode("utf-8")
+    return chr(10).join(values).encode("utf-8")
 
 
 def sign_tenant_context(
