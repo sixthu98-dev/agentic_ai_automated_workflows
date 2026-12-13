@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StrictStr, field_validator
 
 
 class TelemetryIngestRequest(BaseModel):
@@ -19,7 +19,7 @@ class TelemetryIngestRequest(BaseModel):
     provider: StrictStr = Field(min_length=1, max_length=80)
     model: StrictStr = Field(min_length=1, max_length=200)
     task_type: StrictStr = Field(min_length=1, max_length=80)
-    elapsed_ms: StrictFloat | int = Field(ge=0, le=86_400_000)
+    elapsed_ms: StrictFloat | StrictInt = Field(ge=0, le=86_400_000)
     transport_success: StrictBool
     operation_success: StrictBool
     error_type: StrictStr | None = Field(default=None, max_length=100)
