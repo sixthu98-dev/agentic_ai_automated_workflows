@@ -236,7 +236,7 @@ def test_protocols_are_structural_contracts_not_provider_implementations():
 
     class FakeVerifier:
         async def verify_peer(self, evidence, expected_audience):
-            identity = make_identity(expected_audience)
+            identity = make_identity()
             if identity.audience != expected_audience:
                 raise ValueError("audience mismatch")
             return identity
