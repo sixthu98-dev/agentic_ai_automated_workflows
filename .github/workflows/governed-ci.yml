@@ -2,7 +2,7 @@ name: Governed Engineering Control Loop
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/authenticated-tenant-context-enforcement]
   push:
     branches:
       - "feat/**"
