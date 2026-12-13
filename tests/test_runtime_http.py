@@ -115,6 +115,24 @@ def test_orchestrator_requires_bearer_authentication(tmp_path):
     assert provider.calls == []
 
 
+def test_orchestrator_sanitizes_validation_errors(tmp_path):
+    orchestrator, _, _ = build_runtime(tmp_path)
+    secret = "sk-live-validation-secret"
+    response = orchestrator.post(
+        "/v1/models/complete",
+        headers={"Authorization": "Bearer orchestrator-secret"},
+        json={
+            "provider": "perplexity",
+            "model": DEFAULT_MODEL,
+            "messages": [{"role": "user", "content": "test request"}],
+            "max_tokens": secret,
+        },
+    )
+    assert response.status_code == 422
+    assert response.json() == {"detail": "request validation failed"}
+    assert secret not in response.text
+
+
 def test_ipl_denial_is_fail_closed_before_provider_execution(tmp_path):
     orchestrator, _, provider = build_runtime(tmp_path)
     response = orchestrator.post(
@@ -215,6 +233,28 @@ def test_collector_rejects_unapproved_metadata_values(tmp_path):
             headers=headers,
         )
         assert response.status_code == 422, (field, value, response.text)
+
+
+def test_collector_sanitizes_validation_errors(tmp_path):
+    collector = TestClient(
+        create_collector_app(db_path=tmp_path / "events.sqlite3", api_key="telemetry-secret")
+    )
+    secret = "sk-live-validation-secret"
+    response = collector.post(
+        "/v1/itgsnp/ingest",
+        json={
+            "provider": secret,
+            "model": DEFAULT_MODEL,
+            "task_type": "chat_completion",
+            "elapsed_ms": 1.5,
+            "transport_success": True,
+            "operation_success": True,
+        },
+        headers={"Authorization": "Bearer telemetry-secret"},
+    )
+    assert response.status_code == 422
+    assert response.json() == {"detail": "request validation failed"}
+    assert secret not in response.text
 
 
 def test_dockerignore_excludes_all_environment_files_except_example():

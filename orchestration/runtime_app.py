@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 from ipl.governance import ModelAccessPolicy
+from integrations.http_error_sanitization import add_validation_error_sanitizer
 from integrations.llm.model_telemetry import (
     ModelExecutionTelemetry, ModelTelemetry, ProviderExecutionError,
 )
@@ -99,6 +100,7 @@ def create_app(
         resolved_router, model_configured = router, True
 
     app = FastAPI(title="IPL Orchestrator Runtime", version="1.0.0")
+    add_validation_error_sanitizer(app)
     app.state.model_router = resolved_router
     app.state.model_execution_configured = model_configured
     app.state.api_key = resolved_api_key
