@@ -5,17 +5,48 @@ services:
       dockerfile: integrations/telemetry_collector/Dockerfile
     environment:
       TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:-local-development-telemetry-key}
+      TRUSTED_CONNECTION_BROKER_URL: ${TRUSTED_CONNECTION_BROKER_URL:-}
+      BROKER_SERVICE_TOKEN_FILE: /run/secrets/broker_service_token
       TELEMETRY_DB_PATH: /data/telemetry.sqlite3
     ports:
       - "127.0.0.1:8001:8001"
     volumes:
       - telemetry-data:/data
+      - ${BROKER_CLIENT_TOKEN_FILE:-/dev/null}:/run/secrets/broker_service_token:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=2)"]
       interval: 10s
       timeout: 3s
       retries: 5
       start_period: 10s
+    restart: unless-stopped
+
+  trusted-connection-broker:
+    profiles: ["tenant-security"]
+    build:
+      context: .
+      dockerfile: integrations/trusted_connection_broker/Dockerfile
+    environment:
+      BROKER_SERVICE_TOKEN_FILE: /run/secrets/broker_service_token
+    volumes:
+      # Populate this host directory from a secret manager. Never commit its contents.
+      - ${BROKER_SECRET_DIR:-/run/secrets}:/run/secrets:ro
+      - ./config/principal_tenant_mapping.example.json:/app/config/principal_tenant_mapping.json:ro
+    expose:
+      - "8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     restart: unless-stopped
 
   orchestrator:
