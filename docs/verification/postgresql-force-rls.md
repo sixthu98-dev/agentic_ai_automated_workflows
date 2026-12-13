@@ -1,7 +1,7 @@
 # PostgreSQL FORCE ROW LEVEL SECURITY Verification
 
 **Document ID:** VER-DB-001  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Status:** Proposed — pending execution evidence  
 **Scope:** Claim-check artifact persistence and tenant isolation  
 **Related requirements:** AR-009, AR-010, SEC-001, SEC-002, QA-001
@@ -142,7 +142,41 @@ logs or evidence artifacts.
 | SEC-002 | PostgreSQL RLS Policy | Cross-tenant write rejection |
 | QA-001 | Integration Test Suite | JUnit XML and CI execution record |
 
-## 9. Governance decision
+## 9. Governed CI execution model
+
+The `postgresql-force-rls-integration` job in
+`.github/workflows/governed-ci.yml` provisions an isolated PostgreSQL 16
+service for each workflow run. It does not connect to a shared or production
+database.
+
+The job follows this sequence:
+
+1. Wait for the PostgreSQL service health check.
+2. Generate a fresh 256-bit runtime-role password with
+   `openssl rand -hex 32`; mask it from Actions logs.
+3. Create `claim_check_ci` with `NOSUPERUSER`, `NOBYPASSRLS`,
+   `NOCREATEDB`, and `NOCREATEROLE`.
+4. Apply the migration using the service's administrative connection.
+5. Grant only schema usage and the table DML privileges required by the test.
+6. Export the runtime-only `DATABASE_URL` to the job environment and run the
+   integration test as `claim_check_ci`.
+7. Upload the JUnit XML, PostgreSQL server version, migration SHA-256, and
+   run metadata as a 14-day Actions artifact.
+
+The service administrator password is a test-only value scoped to the
+disposable service container. It is not a repository secret and must never be
+reused outside this job. The generated runtime password is not committed,
+printed, or included in evidence artifacts. The runtime URL is available only
+to subsequent steps in this job. The job has read-only repository permissions.
+
+Artifact name:
+`postgresql-force-rls-evidence-<run_id>-<run_attempt>`
+
+A successful workflow job is execution evidence for the listed test
+invariants; it does not independently approve the custom-GUC trust model.
+Security review and PR governance remain required.
+
+## 10. Governance decision
 
 The migration and test code are implementation artifacts. They do not, by
 themselves, establish a verified security posture.
