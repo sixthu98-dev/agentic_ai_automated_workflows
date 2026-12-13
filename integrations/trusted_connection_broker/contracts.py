@@ -13,7 +13,7 @@ def _require_aware_datetime(value: datetime | None, field_name: str) -> None:
         or value.tzinfo is None
         or value.utcoffset() is None
     ):
-        raise ValueError(f\"{field_name} must be a timezone-aware datetime\")
+        raise ValueError(f"{field_name} must be a timezone-aware datetime")
 
 
 @dataclass(frozen=True)
