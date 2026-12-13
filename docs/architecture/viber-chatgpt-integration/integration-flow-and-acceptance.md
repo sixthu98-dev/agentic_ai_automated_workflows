@@ -139,3 +139,45 @@ Evidence must be machine-readable where practical and attached to the implementa
 ## 6. Current status
 
 This branch contains architecture documentation only. Provider-specific integration details remain unverified; no Viber API calls, runtime changes, credentials, or production behavior are implemented or claimed.
+
+
+## 7. Provider verification evidence and review status (2026-12-13)
+
+### Verified from official public documentation
+- [x] Viber documents a native ChatGPT Tab / ChatGPT-powered experience. This is a Viber-operated product feature, not evidence of a third-party embedding API.
+- [x] Viber documents a separate Bot/Public Account API.
+- [x] Bot creation is on commercial terms since 2024-02-05; project eligibility and approval remain unverified.
+- [x] API requests use the account token in `X-Viber-Auth-Token`.
+- [x] Webhook callbacks use `X-Viber-Content-Signature`, documented as HMAC-SHA256 over callback JSON with the account token as key.
+- [x] Webhook requires a valid trusted SSL certificate.
+- [x] Callback retry behavior is documented as up to 10 attempts until HTTP 200.
+- [x] Outbound `send_message` requires a subscribed valid recipient and has a 30 KB maximum total JSON request size.
+
+### Security review — required design controls
+- [ ] Verify the signature against the exact raw request body before JSON parsing; use constant-time comparison.
+- [ ] Implement durable inbox deduplication using stable provider event/message identifiers and internal idempotency keys.
+- [ ] Define a safe webhook acknowledgement boundary and test provider retry/reconciliation behavior.
+- [ ] Keep the account token in managed secret storage; document rotation, revocation, access review, and incident response.
+- [ ] Enforce subscription status, recipient binding, tenant isolation, outbound destination authorization, and serialized payload-size limits.
+- [ ] Test invalid signatures, duplicate callbacks, delayed callbacks, revoked tokens, unsubscribed recipients, and uncertain outbound outcomes.
+
+### Privacy review — required before implementation
+- [ ] Obtain and review the commercial bot agreement and applicable data-processing terms.
+- [ ] Document controller/processor roles, processing purposes, lawful basis, user notice/consent, and user rights.
+- [ ] Confirm retention/deletion, data residency, subprocessors, support access, and breach-notification obligations.
+- [ ] Confirm whether project data is used for model training or other secondary purposes; do not infer third-party bot treatment from Viber's native ChatGPT feature privacy article.
+- [ ] Confirm regional eligibility and feature availability for intended users, including Myanmar, with Viber or an authorized partner.
+- [ ] Complete a data-flow diagram and threat model covering Viber, the adapter, model provider, tools, logs, and persistence.
+
+### Review disposition
+- Provider documentation discovery: **Partially complete** — public Bot API basics and native ChatGPT feature existence are verified.
+- Commercial/contractual verification: **Blocked / evidence required**.
+- Security & privacy: **Preliminary desk review complete; formal review pending**.
+- Architecture review: **Pending**.
+- Runtime acceptance criteria: **Not run** — this PR is documentation-only.
+
+### Official sources
+- Viber AI on Viber: https://help.viber.com/hc/en-us/articles/31738053588509-AI-on-Viber
+- Viber REST API: https://developers.viber.com/rest/
+- Viber API documentation index: https://developers.viber.com/docs/all/
+- Viber ChatGPT product page: https://www.viber.com/en/chatgpt/
