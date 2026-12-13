@@ -5,7 +5,7 @@ Prerequisites:
 - DATABASE_URL targets a dedicated test database.
 - The connection role is neither SUPERUSER nor BYPASSRLS.
 
-These tests write only inside a transaction and roll it back.
+All fixture writes are rolled back before the connection is closed.
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def test_force_rls_denies_cross_tenant_read_and_write() -> None:
     artifact_id = str(uuid.uuid4())
 
     with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
-        with connection.transaction():
+        try:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -75,7 +75,7 @@ def test_force_rls_denies_cross_tenant_read_and_write() -> None:
                 assert cursor.fetchone() == (1,)
 
                 # WITH CHECK must reject an attempted insert for another tenant.
-                # A savepoint keeps the surrounding verification transaction usable.
+                # The nested transaction is a savepoint, preserving the outer test.
                 with pytest.raises(psycopg.errors.InsufficientPrivilege):
                     with connection.transaction():
                         _insert_artifact(cursor, str(uuid.uuid4()), "tenant-b")
@@ -83,15 +83,13 @@ def test_force_rls_denies_cross_tenant_read_and_write() -> None:
                 cursor.execute(
                     "SELECT set_config('app.current_tenant_id', 'tenant-b', true)"
                 )
-
                 cursor.execute(
                     "SELECT count(*) FROM claim_check_artifacts WHERE artifact_id = %s",
                     (artifact_id,),
                 )
                 assert cursor.fetchone() == (0,)
 
-                # UPDATE against an invisible row is expected to affect zero rows;
-                # PostgreSQL need not raise an exception for this RLS-filtered UPDATE.
+                # RLS filters the invisible row; UPDATE normally affects zero rows.
                 cursor.execute(
                     """
                     UPDATE claim_check_artifacts
@@ -101,7 +99,7 @@ def test_force_rls_denies_cross_tenant_read_and_write() -> None:
                     (artifact_id,),
                 )
                 assert cursor.rowcount == 0
-
-        # The connection context commits on success; explicitly use rollback below
-        # by raising no errors is not sufficient to undo writes. The test therefore
-        # uses a transaction context whose rollback is handled in the fixture variant.
+        finally:
+            # The connection context manager commits successful transactions.
+            # Roll back explicitly so this integration check leaves no fixture rows.
+            connection.rollback()
