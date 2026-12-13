@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -186,3 +187,39 @@ def test_collector_rejects_boolean_elapsed_time(tmp_path):
         "/v1/itgsnp/ingest", json=payload,
         headers={"Authorization": "Bearer telemetry-secret"},
     ).status_code == 422
+
+
+
+def test_collector_rejects_unapproved_metadata_values(tmp_path):
+    collector = TestClient(
+        create_collector_app(db_path=tmp_path / "events.sqlite3", api_key="telemetry-secret")
+    )
+    payload = {
+        "provider": "perplexity", "model": DEFAULT_MODEL,
+        "task_type": "chat_completion", "elapsed_ms": 1.5,
+        "transport_success": True, "operation_success": True,
+    }
+    headers = {"Authorization": "Bearer telemetry-secret"}
+
+    invalid_values = [
+        ("provider", "sk-live-secret"),
+        ("model", "perplexity/sk-live-secret"),
+        ("model", "perplexity/model with prompt text"),
+        ("task_type", "chat_completion prompt injection"),
+        ("model", "another-provider/model-name"),
+    ]
+    for field, value in invalid_values:
+        response = collector.post(
+            "/v1/itgsnp/ingest",
+            json={**payload, field: value},
+            headers=headers,
+        )
+        assert response.status_code == 422, (field, value, response.text)
+
+
+def test_dockerignore_excludes_all_environment_files_except_example():
+    dockerignore = (Path(__file__).resolve().parents[1] / ".dockerignore").read_text()
+    patterns = set(dockerignore.splitlines())
+    assert ".env" in patterns
+    assert ".env.*" in patterns
+    assert "!.env.example" in patterns
