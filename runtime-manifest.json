@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "runtimes": {
+    "node": {
+      "major": 22,
+      "package_manager": "npm",
+      "lockfile": "package-lock.json",
+      "install_command": "npm ci"
+    },
+    "python": {
+      "major_minor": "3.12",
+      "scope": "github-actions-runner"
+    }
+  },
+  "devcontainer": {
+    "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+    "remote_user": "node",
+    "post_create_command": "npm ci"
+  }
+}
