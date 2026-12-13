@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, Stri
 
 SUPPORTED_PROVIDERS = frozenset({"perplexity"})
 SUPPORTED_TASK_TYPES = frozenset({"chat_completion"})
+SUPPORTED_MODELS = frozenset({"perplexity/glm-5.3"})
 MODEL_IDENTIFIER_PATTERN = re.compile(
     r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}/[A-Za-z0-9][A-Za-z0-9._-]{0,119}"
 )
@@ -42,8 +43,8 @@ class TelemetryIngestRequest(BaseModel):
     @field_validator("model")
     @classmethod
     def validate_model_identifier(cls, value: str) -> str:
-        if not MODEL_IDENTIFIER_PATTERN.fullmatch(value):
-            raise ValueError("model must use a provider/model identifier")
+        if value not in SUPPORTED_MODELS or not MODEL_IDENTIFIER_PATTERN.fullmatch(value):
+            raise ValueError("model is not an approved provider/model identifier")
         return value
 
     @field_validator("task_type")
