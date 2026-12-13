@@ -40,6 +40,21 @@ that the migration or tests have been executed successfully.
 - Table grants and credential management remain separate controls; RLS does not
   replace them.
 
+### 3.1 Important limitation of custom tenant settings
+
+A custom PostgreSQL setting such as `app.current_tenant_id` is not, by itself,
+a cryptographically trusted identity boundary. A database session able to issue
+arbitrary SQL under the application role can generally change its own custom
+setting. Therefore this policy protects against omitted tenant predicates and
+ordinary application query mistakes, but must not be treated as protection
+against arbitrary SQL execution under a compromised application credential.
+
+The application must bind tenant context to authenticated server-side identity,
+use parameterized queries, and prevent untrusted callers from issuing arbitrary
+SQL. Higher-assurance threat models should evaluate per-tenant database roles
+or a separately reviewed trusted-context mechanism. This limitation must be
+included in the security review and acceptance decision.
+
 ## 4. Setup procedure
 
 Install the isolated integration dependencies:
@@ -86,7 +101,8 @@ policy's `WITH CHECK` expression.
 ## 6. Acceptance criteria
 
 Verification is **PASS** only when all eight invariants pass against the
-migrated database using the required runtime role.
+migrated database using the required runtime role and the custom-setting trust
+limitation has been reviewed and accepted or mitigated.
 
 Verification is **BLOCKED** when prerequisites are missing, including an
 unavailable database, missing migration, or unsuitable role.
@@ -132,8 +148,9 @@ The migration and test code are implementation artifacts. They do not, by
 themselves, establish a verified security posture.
 
 Final acceptance requires execution against the dedicated database, review of
-the test role's privileges, inspection of CI evidence, and approval through the
-repository's normal pull-request governance process.
+the test role's privileges and custom-setting trust boundary, inspection of CI
+evidence, and approval through the repository's normal pull-request governance
+process.
 
 **Current status:** PENDING — runtime integration evidence has not yet been
 produced.
