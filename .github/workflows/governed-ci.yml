@@ -93,8 +93,10 @@ jobs:
           set -euo pipefail
           APP_PASSWORD="$(openssl rand -hex 32)"
           CONTEXT_KEY="$(openssl rand -hex 32)"
+          BROKER_TEST_JWT_SECRET="$(openssl rand -hex 32)"
           echo "::add-mask::$APP_PASSWORD"
           echo "::add-mask::$CONTEXT_KEY"
+          echo "::add-mask::$BROKER_TEST_JWT_SECRET"
 
           mkdir -p artifacts/postgresql-rls
 
@@ -126,7 +128,8 @@ jobs:
           echo "DATABASE_URL=postgresql://claim_check_ci:$APP_PASSWORD@127.0.0.1:5432/claim_check_test" >> "$GITHUB_ENV"
           echo "TENANT_CONTEXT_SIGNING_KEY_HEX=$CONTEXT_KEY" >> "$GITHUB_ENV"
           echo "TENANT_CONTEXT_KEY_ID=ci-broker-v1" >> "$GITHUB_ENV"
-      - name: Execute FORCE RLS integration tests and collect evidence
+          echo "BROKER_TEST_JWT_SECRET=$BROKER_TEST_JWT_SECRET" >> "$GITHUB_ENV"
+      - name: Execute FORCE RLS and trusted broker end-to-end tests
         shell: bash
         env:
           PYTHONPATH: .
