@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import os
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException
@@ -25,6 +26,7 @@ def create_app(*, broker: TenantConnectionBroker, service_token: str) -> FastAPI
     app = FastAPI(title="Trusted PostgreSQL Connection Broker", version="1.0.0")
     app.state.broker = broker
     app.state.service_token = service_token
+    app.add_event_handler("shutdown", broker.close)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
@@ -57,5 +59,5 @@ def create_app(*, broker: TenantConnectionBroker, service_token: str) -> FastAPI
 def create_app_from_environment() -> FastAPI:
     broker = TenantConnectionBroker.from_secret_files()
     service_token_path = os.getenv("BROKER_SERVICE_TOKEN_FILE", "/run/secrets/broker_service_token")
-    service_token = open(service_token_path, encoding="utf-8").read().strip()
+    service_token = Path(service_token_path).read_text(encoding="utf-8").strip()
     return create_app(broker=broker, service_token=service_token)
