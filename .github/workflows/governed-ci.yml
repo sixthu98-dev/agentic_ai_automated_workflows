@@ -136,7 +136,7 @@ jobs:
             --command="SHOW server_version" \
             > artifacts/postgresql-rls/postgresql-version.txt
 
-          sha256sum migrations/001_claim_check_rls.sql \
+          sha256sum migrations/001_claim_check_rls.sql migrations/002_authenticated_tenant_context.sql \
             > artifacts/postgresql-rls/migration.sha256
 
           printf 'repository=%s\ncommit_sha=%s\nrun_id=%s\nrun_attempt=%s\nexecuted_at_utc=%s\n' \
