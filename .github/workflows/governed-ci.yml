@@ -40,6 +40,10 @@ jobs:
         run: python -m pip install --disable-pip-version-check --requirement requirements-ci.txt
       - name: Install locked Node dependencies
         run: npm ci
+      - name: Enforce SQL parameterization static gate
+        run: python scripts/check_sql_safety.py
+      - name: Test authenticated tenant identity and context primitives
+        run: python -m pytest -v tests/test_tenant_context_security.py
       - name: Run governed verification gates
         run: python scripts/run_workflow_db_ci.py
       - name: Upload governed verification evidence
