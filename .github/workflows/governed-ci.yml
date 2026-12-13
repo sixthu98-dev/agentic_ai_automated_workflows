@@ -191,6 +191,8 @@ jobs:
         run: docker compose config --quiet
       - name: Build independent runtime images
         run: docker compose build --pull
+      - name: Build trusted connection broker image
+        run: docker compose --profile tenant-security build --pull trusted-connection-broker
       - name: Execute Docker Compose deployment smoke test
         run: bash scripts/compose_smoke_test.sh
       - name: Run full repository regression suite
