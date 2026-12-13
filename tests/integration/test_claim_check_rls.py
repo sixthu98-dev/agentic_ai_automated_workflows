@@ -92,6 +92,14 @@ def test_force_rls_denies_cross_tenant_read_and_write() -> None:
                 )
                 assert cursor.fetchone() == (False, False, True, True)
 
+                # Missing trusted context must expose no tenant rows.
+                cursor.execute(
+                    "SELECT set_config('app.current_tenant_id', %s, true)",
+                    ("tenant-a",),
+                )
+                cursor.execute("SELECT count(*) FROM claim_check_artifacts")
+                assert cursor.fetchone() == (0,)
+
                 _set_signed_context(cursor, "tenant-a")
                 _insert_artifact(cursor, artifact_id, "tenant-a")
 
