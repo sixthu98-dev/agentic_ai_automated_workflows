@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictStr, field_validator
 
 
@@ -52,15 +52,10 @@ def create_app(*, db_path: str | Path | None = None, api_key: str | None = None)
     with connect() as connection:
         connection.execute(
             """CREATE TABLE IF NOT EXISTS telemetry_events (
-                event_id TEXT PRIMARY KEY,
-                received_at TEXT NOT NULL,
-                provider TEXT NOT NULL,
-                model TEXT NOT NULL,
-                task_type TEXT NOT NULL,
-                elapsed_ms REAL NOT NULL,
-                transport_success INTEGER NOT NULL,
-                operation_success INTEGER NOT NULL,
-                error_type TEXT
+                event_id TEXT PRIMARY KEY, received_at TEXT NOT NULL,
+                provider TEXT NOT NULL, model TEXT NOT NULL, task_type TEXT NOT NULL,
+                elapsed_ms REAL NOT NULL, transport_success INTEGER NOT NULL,
+                operation_success INTEGER NOT NULL, error_type TEXT
             )"""
         )
 
@@ -88,11 +83,8 @@ def create_app(*, db_path: str | Path | None = None, api_key: str | None = None)
         healthz()
         return {"status": "ready"}
 
-    @app.post("/v1/itgsnp/ingest", status_code=202)
-    def ingest(
-        event: TelemetryIngestRequest,
-        _authorized: Annotated[None, __import__("fastapi").Depends(require_api_key)],
-    ) -> dict[str, object]:
+    @app.post("/v1/itgsnp/ingest", status_code=202, dependencies=[Depends(require_api_key)])
+    def ingest(event: TelemetryIngestRequest) -> dict[str, object]:
         event_id = str(uuid.uuid4())
         received_at = datetime.now(timezone.utc).isoformat()
         try:
@@ -112,11 +104,8 @@ def create_app(*, db_path: str | Path | None = None, api_key: str | None = None)
             raise HTTPException(status_code=503, detail="telemetry persistence failed") from None
         return {"accepted": True, "event_id": event_id, "received_at": received_at}
 
-    @app.get("/v1/itgsnp/events")
-    def list_events(
-        _authorized: Annotated[None, __import__("fastapi").Depends(require_api_key)],
-        limit: int = Query(default=100, ge=1, le=500),
-    ) -> dict[str, object]:
+    @app.get("/v1/itgsnp/events", dependencies=[Depends(require_api_key)])
+    def list_events(limit: int = Query(default=100, ge=1, le=500)) -> dict[str, object]:
         with connect() as connection:
             rows = connection.execute(
                 """SELECT event_id, received_at, provider, model, task_type, elapsed_ms,

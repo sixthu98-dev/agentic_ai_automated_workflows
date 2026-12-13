@@ -27,27 +27,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
-
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "22"
           cache: npm
-
       - name: Install locked Python test dependencies
         run: python -m pip install --disable-pip-version-check --requirement requirements-ci.txt
-
       - name: Install locked Node dependencies
         run: npm ci
-
       - name: Run governed verification gates
         run: python scripts/run_workflow_db_ci.py
-
       - name: Upload governed verification evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -60,29 +54,32 @@ jobs:
   full-regression:
     name: full-regression
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
-
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "22"
-
       - name: Install locked Python test dependencies
         run: python -m pip install --disable-pip-version-check --requirement requirements-ci.txt
-
+      - name: Install runtime and HTTP regression dependencies
+        run: python -m pip install --disable-pip-version-check --requirement requirements-runtime.txt
       - name: Install locked Node dependencies
         run: npm ci
-
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Build independent runtime images
+        run: docker compose build --pull
+      - name: Execute Docker Compose deployment smoke test
+        run: bash scripts/compose_smoke_test.sh
       - name: Run full repository regression suite
         shell: bash
         env:
@@ -97,7 +94,6 @@ jobs:
           if [ "$python_status" -ne 0 ] || [ "$node_status" -ne 0 ]; then
             exit 1
           fi
-
       - name: Upload full regression evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

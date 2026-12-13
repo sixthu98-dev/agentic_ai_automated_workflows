@@ -1,9 +1,4 @@
-"""HTTP application entrypoint for the IPL-governed model orchestrator.
-
-The existing orchestration.model_router module remains a library. This module
-owns HTTP transport, request validation, service authentication and telemetry
-delivery; model authorization remains inside ModelRouter.
-"""
+"""HTTP application entrypoint for the IPL-governed model orchestrator."""
 from __future__ import annotations
 
 import hmac
@@ -13,20 +8,22 @@ import urllib.request
 from dataclasses import asdict
 from typing import Annotated
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 from ipl.governance import ModelAccessPolicy
-from integrations.llm.model_telemetry import ModelExecutionTelemetry, ModelTelemetry
+from integrations.llm.model_telemetry import (
+    ModelExecutionTelemetry, ModelTelemetry, ProviderExecutionError,
+)
 from integrations.llm.perplexity_orchestrator import (
     DEFAULT_MODEL, PROVIDER_ID, PerplexityOrchestratorProvider,
 )
+from integrations.llm.response_validator import ResponseValidationError
 from orchestration.model_router import ModelRouteDenied, ModelRouter
 
 
 class TelemetryHttpSink:
     """Best-effort metadata-only delivery to the independent collector service."""
-
     def __init__(self, *, endpoint: str, api_key: str, timeout_seconds: float = 2.0) -> None:
         self._endpoint = endpoint.rstrip("/") + "/v1/itgsnp/ingest"
         self._api_key = api_key
@@ -36,10 +33,7 @@ class TelemetryHttpSink:
         body = json.dumps(asdict(event), separators=(",", ":")).encode("utf-8")
         request = urllib.request.Request(
             self._endpoint, data=body, method="POST",
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + self._api_key,
-            },
+            headers={"Content-Type": "application/json", "Authorization": "Bearer " + self._api_key},
         )
         with urllib.request.urlopen(request, timeout=self._timeout) as response:
             if response.status not in (200, 201, 202):
@@ -82,9 +76,8 @@ class CompletionResponse(BaseModel):
 def _configured_router(telemetry: ModelTelemetry) -> tuple[ModelRouter, bool]:
     provider_id = os.getenv("MODEL_PROVIDER", PROVIDER_ID)
     model_name = os.getenv("MODEL_NAME", DEFAULT_MODEL)
-    api_key = os.getenv("PERPLEXITY_API_KEY", "")
     providers = {}
-    if api_key:
+    if os.getenv("PERPLEXITY_API_KEY", ""):
         providers[provider_id] = PerplexityOrchestratorProvider(telemetry=telemetry)
     policy = ModelAccessPolicy(allowed_routes=frozenset({(provider_id, model_name)}))
     return ModelRouter(policy=policy, providers=providers), bool(providers)
@@ -114,8 +107,7 @@ def create_app(
         expected = app.state.api_key
         if not expected:
             raise HTTPException(status_code=503, detail="orchestrator authentication is not configured")
-        supplied = authorization or ""
-        scheme, separator, token = supplied.partition(" ")
+        scheme, separator, token = (authorization or "").partition(" ")
         if not separator or scheme.lower() != "bearer" or not hmac.compare_digest(token, expected):
             raise HTTPException(status_code=401, detail="invalid bearer credentials")
 
@@ -125,26 +117,24 @@ def create_app(
 
     @app.get("/readyz")
     def readyz() -> dict[str, object]:
-        return {
-            "status": "ready",
-            "model_execution_configured": app.state.model_execution_configured,
-        }
+        return {"status": "ready", "model_execution_configured": app.state.model_execution_configured}
 
-    @app.post("/v1/models/complete", response_model=CompletionResponse)
-    def complete(
-        request: CompletionRequest,
-        _authorized: Annotated[None, __import__("fastapi").Depends(require_api_key)],
-    ) -> CompletionResponse:
+    @app.post(
+        "/v1/models/complete", response_model=CompletionResponse,
+        dependencies=[Depends(require_api_key)],
+    )
+    def complete(request: CompletionRequest) -> CompletionResponse:
         if not app.state.model_execution_configured:
             raise HTTPException(status_code=503, detail="no authorized model provider is configured")
         try:
             content = app.state.model_router.complete(
-                provider=request.provider, model=request.model,
-                messages=request.messages, max_tokens=request.max_tokens,
-                task_type=request.task_type,
+                provider=request.provider, model=request.model, messages=request.messages,
+                max_tokens=request.max_tokens, task_type=request.task_type,
             )
         except ModelRouteDenied:
             raise HTTPException(status_code=403, detail="IPL denied the requested model route") from None
+        except (ResponseValidationError, ProviderExecutionError):
+            raise HTTPException(status_code=502, detail="model provider execution failed validation") from None
         except ValueError:
             raise HTTPException(status_code=422, detail="model request validation failed") from None
         except Exception:
