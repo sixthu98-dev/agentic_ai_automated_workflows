@@ -70,7 +70,7 @@ class TenantConnectionBroker:
             reset=_reset_connection,
             open=True,
         )
-        self._owns_pool = pool is None
+        self._owns_pool = True
 
     @classmethod
     def from_secret_files(cls) -> "TenantConnectionBroker":
