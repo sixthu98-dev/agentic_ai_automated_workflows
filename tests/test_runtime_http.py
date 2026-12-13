@@ -90,6 +90,16 @@ def test_end_to_end_orchestrator_to_telemetry_collector(tmp_path):
     assert event["operation_success"] == 1
     assert "test request" not in str(event)
 
+    restarted_collector = TestClient(
+        create_collector_app(db_path=tmp_path / "events.sqlite3", api_key="telemetry-secret")
+    )
+    persisted = restarted_collector.get(
+        "/v1/itgsnp/events",
+        headers={"Authorization": "Bearer telemetry-secret"},
+    )
+    assert persisted.status_code == 200
+    assert persisted.json()["count"] == 1
+
 
 def test_orchestrator_requires_bearer_authentication(tmp_path):
     orchestrator, _, provider = build_runtime(tmp_path)
@@ -158,7 +168,9 @@ def test_health_endpoints_are_independent_of_provider_credentials(tmp_path):
     assert collector.get("/healthz").status_code == 200
     orchestrator = TestClient(create_orchestrator_app(api_key="orchestrator-secret"))
     assert orchestrator.get("/healthz").status_code == 200
-    assert orchestrator.get("/readyz").json()["model_execution_configured"] is False
+    readiness = orchestrator.get("/readyz").json()
+    assert readiness["status"] == "degraded"
+    assert readiness["model_execution_configured"] is False
 
 
 def test_collector_rejects_boolean_elapsed_time(tmp_path):

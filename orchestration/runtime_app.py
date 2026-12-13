@@ -117,7 +117,11 @@ def create_app(
 
     @app.get("/readyz")
     def readyz() -> dict[str, object]:
-        return {"status": "ready", "model_execution_configured": app.state.model_execution_configured}
+        configured = app.state.model_execution_configured
+        return {
+            "status": "ready" if configured else "degraded",
+            "model_execution_configured": configured,
+        }
 
     @app.post(
         "/v1/models/complete", response_model=CompletionResponse,

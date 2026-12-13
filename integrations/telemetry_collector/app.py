@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+from contextlib import closing
 import os
 import re
 import sqlite3
@@ -49,7 +50,7 @@ def create_app(*, db_path: str | Path | None = None, api_key: str | None = None)
         connection.row_factory = sqlite3.Row
         return connection
 
-    with connect() as connection:
+    with closing(connect()) as connection, connection:
         connection.execute(
             """CREATE TABLE IF NOT EXISTS telemetry_events (
                 event_id TEXT PRIMARY KEY, received_at TEXT NOT NULL,
@@ -72,7 +73,7 @@ def create_app(*, db_path: str | Path | None = None, api_key: str | None = None)
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         try:
-            with connect() as connection:
+            with closing(connect()) as connection, connection:
                 connection.execute("SELECT 1").fetchone()
         except sqlite3.Error:
             raise HTTPException(status_code=503, detail="telemetry persistence unavailable") from None
@@ -88,7 +89,7 @@ def create_app(*, db_path: str | Path | None = None, api_key: str | None = None)
         event_id = str(uuid.uuid4())
         received_at = datetime.now(timezone.utc).isoformat()
         try:
-            with connect() as connection:
+            with closing(connect()) as connection, connection:
                 connection.execute(
                     """INSERT INTO telemetry_events (
                         event_id, received_at, provider, model, task_type, elapsed_ms,
@@ -106,7 +107,7 @@ def create_app(*, db_path: str | Path | None = None, api_key: str | None = None)
 
     @app.get("/v1/itgsnp/events", dependencies=[Depends(require_api_key)])
     def list_events(limit: int = Query(default=100, ge=1, le=500)) -> dict[str, object]:
-        with connect() as connection:
+        with closing(connect()) as connection, connection:
             rows = connection.execute(
                 """SELECT event_id, received_at, provider, model, task_type, elapsed_ms,
                           transport_success, operation_success, error_type
