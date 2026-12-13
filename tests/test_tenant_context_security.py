@@ -10,6 +10,8 @@ from integrations.security.tenant_identity import (
     TenantIdentityError,
     TenantIdentityResolver,
 )
+from scripts.check_sql_safety import _is_dynamic_sql
+import ast
 
 
 def _resolver(mapping=None):
@@ -57,6 +59,26 @@ def test_invalid_issuer_or_audience_fails_closed(kwargs):
 def test_missing_token_fails_closed():
     with pytest.raises(TenantIdentityError):
         _resolver().resolve("")
+
+
+def test_expired_token_fails_closed():
+    expired = jwt.encode(
+        {
+            "sub": "principal-a", "iss": "https://identity.example.test",
+            "aud": "agentic-runtime", "iat": int(time.time()) - 300,
+            "exp": int(time.time()) - 60,
+        },
+        "test-jwt-secret-at-least-32-bytes",
+        algorithm="HS256",
+    )
+    with pytest.raises(TenantIdentityError):
+        _resolver().resolve(expired)
+
+
+def test_sql_static_gate_rejects_interpolated_queries_and_allows_literals():
+    assert _is_dynamic_sql(ast.parse('f"SELECT * FROM t WHERE id = {value}"', mode="eval").body)
+    assert _is_dynamic_sql(ast.parse('"SELECT * FROM t WHERE id = %s" % value', mode="eval").body)
+    assert not _is_dynamic_sql(ast.parse('"SELECT * FROM t WHERE id = %s"', mode="eval").body)
 
 
 def test_signed_context_binds_tenant_principal_and_key_id():
