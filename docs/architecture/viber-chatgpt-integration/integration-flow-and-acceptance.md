@@ -86,7 +86,7 @@ No tool operation may bypass the gateway. An agent/model response is not an auth
 - [ ] No secondary use or model-training use occurs without explicit approved authorization and disclosure.
 
 ### D. IPL governance and tool execution
-- [ ] Every external API/MCP/tool operation passes IPL decision-making and the Tool Governance Gateway before execution.
+- [ ] Every external API/MCP/tool operation—including model-provider inference and outbound Viber delivery—passes IPL decision-making and the Tool Governance Gateway before execution.
 - [ ] Gateway evaluates identity, scope, input validity, risk, safety, impact, reversibility, and approval requirements.
 - [ ] ALLOW / DENY / MODIFY / ESCALATE outcomes are represented with policy version and reason code.
 - [ ] Tool responses are schema-validated and checked for size, provenance, and policy before entering context or state.
@@ -95,7 +95,7 @@ No tool operation may bypass the gateway. An agent/model response is not an auth
 ### E. Response validation and delivery
 - [ ] Candidate response is validated for structure, content policy, destination, channel constraints, and size.
 - [ ] Unauthorized, malformed, unsafe, or stale responses are not delivered.
-- [ ] Outbound calls pass the governed gateway and are recorded with delivery outcome.
+- [ ] Outbound Viber API calls pass the governed gateway and are recorded with delivery outcome.
 - [ ] Delivery retries are bounded and idempotent where the provider supports it.
 - [ ] Uncertain delivery outcomes are reconciled before potentially duplicative retries.
 
