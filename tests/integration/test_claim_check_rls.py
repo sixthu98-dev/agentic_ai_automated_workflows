@@ -74,6 +74,25 @@ def _set_signed_context(cursor: psycopg.Cursor, tenant_id: str) -> None:
     )
 
 
+def _set_forged_context(cursor: psycopg.Cursor, tenant_id: str) -> None:
+    """Simulate a runtime credential setting every GUC without the HMAC key."""
+    cursor.execute(
+        """
+        SELECT
+            set_config('app.current_tenant_id', %s, true),
+            set_config('app.current_principal_id', %s, true),
+            set_config('app.tenant_context_issued_at', %s, true),
+            set_config('app.tenant_context_nonce', %s, true),
+            set_config('app.tenant_context_key_id', %s, true),
+            set_config('app.tenant_context_signature', %s, true)
+        """,
+        (
+            tenant_id, "attacker-controlled-principal", str(int(time.time())),
+            str(uuid.uuid4()), os.environ["TENANT_CONTEXT_KEY_ID"], "0" * 64,
+        ),
+    )
+
+
 def test_force_rls_denies_cross_tenant_read_and_write() -> None:
     artifact_id = str(uuid.uuid4())
 
@@ -97,6 +116,10 @@ def test_force_rls_denies_cross_tenant_read_and_write() -> None:
                     "SELECT set_config('app.current_tenant_id', %s, true)",
                     ("tenant-a",),
                 )
+                cursor.execute("SELECT count(*) FROM claim_check_artifacts")
+                assert cursor.fetchone() == (0,)
+
+                _set_forged_context(cursor, "tenant-a")
                 cursor.execute("SELECT count(*) FROM claim_check_artifacts")
                 assert cursor.fetchone() == (0,)
 
