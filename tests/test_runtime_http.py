@@ -159,3 +159,18 @@ def test_health_endpoints_are_independent_of_provider_credentials(tmp_path):
     orchestrator = TestClient(create_orchestrator_app(api_key="orchestrator-secret"))
     assert orchestrator.get("/healthz").status_code == 200
     assert orchestrator.get("/readyz").json()["model_execution_configured"] is False
+
+
+def test_collector_rejects_boolean_elapsed_time(tmp_path):
+    collector = TestClient(
+        create_collector_app(db_path=tmp_path / "events.sqlite3", api_key="telemetry-secret")
+    )
+    payload = {
+        "provider": "perplexity", "model": DEFAULT_MODEL,
+        "task_type": "chat_completion", "elapsed_ms": True,
+        "transport_success": True, "operation_success": True,
+    }
+    assert collector.post(
+        "/v1/itgsnp/ingest", json=payload,
+        headers={"Authorization": "Bearer telemetry-secret"},
+    ).status_code == 422
