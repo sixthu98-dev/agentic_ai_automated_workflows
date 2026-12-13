@@ -52,7 +52,7 @@ The diagram is logical. The actual deployment topology, trust zones, and provide
 | IPL Governance | Evaluate goal, context, policy, risk, safety, and decision boundaries | Produce ALLOW / DENY / MODIFY / ESCALATE with reason and policy version. |
 | Stateful Orchestrator | Coordinate lifecycle, agent steps, retries, deadlines, and state transitions | Enforce legal transitions and idempotent execution; no implicit tool privilege. |
 | Agent Runtime | Perform bounded reasoning using approved model and declared capabilities | Model output is untrusted until validated; no direct privileged I/O. |
-| Tool Governance Gateway | Mediate every external API/MCP/tool operation | Pre-execution authorization plus post-execution response validation. |
+| Tool Governance Gateway | Mediate every external API/MCP/tool operation, including model-provider requests and outbound Viber delivery | IPL pre-execution authorization plus post-execution response validation; no direct agent-runtime or formatter egress. |
 | Response Validator | Validate structure, content policy, destination, size, and delivery eligibility | Reject malformed, unsafe, stale, or unauthorized output. |
 | State & Audit Persistence | Persist events, run state, evidence references, tool outcomes, versions, and audit records | Database remains persistence substrate; enforce tenant isolation and retention. |
 | Outbound Policy / Formatter | Apply channel-specific formatting and delivery constraints | Only validated, authorized content may be sent. |
@@ -84,7 +84,7 @@ Do not place access tokens, secrets, raw credentials, or unnecessary personal da
 4. Normalize the message and assemble only authorized context.
 5. Ask IPL to evaluate the goal, context, applicable policies, risk, and permitted decision boundary.
 6. Orchestrator creates or resumes a versioned run and invokes the bounded Agent Runtime.
-7. For every requested external operation, the Tool Governance Gateway performs pre-execution checks and returns ALLOW, DENY, MODIFY, or ESCALATE. After execution, validate the result before it re-enters context or state.
+7. For every external operation—including model inference, external tools, and outbound Viber delivery—the Tool Governance Gateway obtains the IPL decision and performs pre-execution checks, returning ALLOW, DENY, MODIFY, or ESCALATE. After execution, validate the result before it re-enters context, state, or delivery.
 8. Validate the final response for schema, safety, policy, provenance, destination, and channel constraints.
 9. Persist the event, state transition, decision, evidence references, and outcome with correlation identifiers.
 10. Deliver through the adapter only after outbound authorization and response validation; record provider acknowledgement or classified failure.
@@ -162,7 +162,7 @@ Recommended separation:
 - model-provider and external-tool egress zone;
 - persistence and audit zone.
 
-Network policy should deny direct agent-runtime egress to arbitrary destinations. External egress is mediated by the governed gateway. Secrets are supplied through a managed secret store and rotated; they are never committed to the repository.
+Network policy should deny direct egress from the Agent Runtime, model adapters, and outbound formatter to arbitrary destinations. All external egress—including model-provider requests, tools, and Viber delivery—is mediated by the Tool Governance Gateway. Secrets are supplied through a managed secret store and rotated; they are never committed to the repository.
 
 ## 11. Provider verification checklist
 
