@@ -12,7 +12,7 @@ from integrations.trusted_connection_broker.app import create_app
 from integrations.trusted_connection_broker.service import TenantConnectionBroker, _reset_connection
 
 
-pytestmark = pytest.mark.integration
+pytestmark = [\n    pytest.mark.integration,\n    pytest.mark.skipif(\n        not os.getenv("DATABASE_URL") or not os.getenv("BROKER_TEST_JWT_SECRET"),\n        reason="requires PostgreSQL broker integration environment",\n    ),\n]
 
 
 def _broker() -> TenantConnectionBroker:
@@ -36,7 +36,7 @@ def _broker() -> TenantConnectionBroker:
     )
 
 
-def _token(subject: str = "principal-a") -> str:
+def _token(subject: str = "principal-a", claimed_tenant: str = "tenant-b") -> str:
     now = int(time.time())
     return jwt.encode(
         {"sub": subject, "iss": "https://broker-ci.example.test",
