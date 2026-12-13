@@ -20,6 +20,8 @@ The architecture therefore supports inference at four distinct placement pattern
 
 These are deployment and execution-placement patterns, not separate governance authorities. The system-wide Intelligence Processing Layer (IPL) remains the intelligence and governance substrate. The Stateful Orchestrator owns execution lifecycle and sequencing. Runtime placement does not grant a device, model, edge node or provider independent authority to bypass IPL policy.
 
+**Terminology boundary:** Edge AI describes compute placement—where inference runs. Physical AI describes embodied interaction with the physical world—what the AI perceives and may act upon. These dimensions are orthogonal. An edge workload need not be Physical AI, and a Physical AI workload may use on-device, edge, cloud and explicitly governed hybrid services. Neither label grants policy or actuation authority.
+
 ## 2. Decision
 
 Adopt a distributed inference architecture with the following allocation:
@@ -135,6 +137,19 @@ A hybrid route must be explicit and auditable. IPL policy and the Orchestrator d
 - cost, availability and operational risk.
 
 Routing must not be inferred from model availability alone. A denied or unavailable route must not be silently replaced with a less constrained route.
+
+### 4.5 Physical AI versus Edge AI classification
+
+Physical AI and Edge AI must be recorded as separate workload attributes:
+
+| Attribute | Meaning | Example |
+|---|---|---|
+| Interaction profile | Whether the system perceives, reasons about or acts in the physical world through embodied hardware | Robot perception and bounded movement |
+| Compute placement | Where inference is executed | On-device, site edge, regional edge or cloud |
+
+A local smart-camera detection workload may be Edge AI without being Physical AI if it does not participate in physical-world action. A robot with onboard inference may be both. A physical system may also depend on cloud training or analytics while retaining locally bounded, independently protected actions.
+
+This classification prevents an infrastructure placement label from being mistaken for a safety property or an authorization grant. Physical actions remain subject to a separate IPL decision, Tool Governance Gateway pre-execution authorization and local deterministic safety enforcement.
 
 ## 5. IPL and Orchestrator governance
 
@@ -286,6 +301,16 @@ Acceptance is workload- and deployment-profile-specific. Before execution, the d
 
 CI success is evidence for the test target and commit only. It does not establish production deployment, real-device safety, or production authorization.
 
+### 12.2 Diff integrity and execution-state evidence
+
+The repository evidence chain must distinguish declared file content, reviewable diff, feature-branch/worktree state, committed tree/blob identity, pull-request comparison, CI evidence and—only when separately authorized—target-runtime state.
+
+For a newly added file, an all-zero old blob identifier may be valid because no previous file existed; the new blob identity and added content hunk must still be present. An all-zero placeholder without a usable content hunk does not prove an applied change. For modified files, inspect the actual patch and verify the changed-file summary against the base/head comparison.
+
+A documentation change is accepted only when its branch, base SHA, head SHA, changed paths, committed content and pull-request target are verified. CI success must be bound to the exact source SHA. Runtime activation must not be inferred from repository or CI evidence.
+
+See [Diff Integrity and Execution-State Governance](diff-integrity-and-execution-state-governance.md) for the detailed evidence sequence and review checklist, and [Physical AI and Edge AI — System Architecture Specification](physical-ai-edge-ai-architecture-specification.md) for the wider system contract.
+
 ## 13. Failure semantics
 
 The following conditions are fail-closed for governed inference or action: missing/invalid identity; absent, expired or unverifiable policy; unknown model digest or signer; tenant/scope mismatch; authorization service ambiguity; stale or malformed input/output; replay-store uncertainty; and inability to validate the action at the enforcement boundary.
@@ -318,6 +343,12 @@ This ADR extends, and does not replace, the repository's M3 Multi-Platform Workl
 - CI/test success remains distinct from production acceptance and authorization.
 
 The existing M3 production-acceptance gates continue to apply to any future production provider-execution integration. This ADR creates no production authorization.
+
+### Companion documentation
+
+- [Physical AI and Edge AI — System Architecture Specification](physical-ai-edge-ai-architecture-specification.md)
+- [Diff Integrity and Execution-State Governance](diff-integrity-and-execution-state-governance.md)
+- [Architecture Documentation Index](README.md)
 
 ## 16. Decision record
 
