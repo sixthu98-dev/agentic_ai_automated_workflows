@@ -179,3 +179,36 @@ Each verified item should cite its authoritative source and verification date. U
 ## 12. Implementation exit criteria
 
 Implementation may begin only after provider contract and privacy/security gates are approved. Production readiness additionally requires passing the acceptance criteria in [integration flow and acceptance criteria](./integration-flow-and-acceptance.md).
+
+
+## 13. Verified provider interface profile (2026-12-13)
+
+This section describes the independently operated **Viber Bot API** only. It is not an implementation contract for Viber's native ChatGPT Tab.
+
+| Concern | Verified documentation fact | Architecture requirement |
+|---|---|---|
+| Eligibility | Bot creation is on commercial terms (since 2024-02-05) | Obtain written eligibility/approval and applicable commercial terms before implementation. |
+| Authentication | Account token in `X-Viber-Auth-Token` for API requests | Store as a high-impact secret; no source-control or log exposure. |
+| Webhook transport | Trusted HTTPS certificate required | TLS termination and certificate lifecycle must be approved. |
+| Callback authenticity | `X-Viber-Content-Signature` is HMAC-SHA256 using the account token and callback JSON | Verify signature over the exact received body before parsing/trusting; constant-time comparison. |
+| Callback retry | Up to 10 retries until HTTP 200, with documented exponential intervals | Durable inbox/idempotency; duplicate-safe processing; do not promise exactly-once. |
+| Outbound recipient | `send_message` requires a subscribed valid user | Track subscription state and reject unauthorized/unsubscribed destinations. |
+| Outbound payload | Maximum total JSON request size is 30 KB | Enforce a conservative serialized-size limit before egress. |
+| OAuth/scopes | Not established by the reviewed Bot API pages | Do not invent OAuth scopes or delegated user authorization; verify any additional contract separately. |
+
+### Native ChatGPT Tab is a separate product path
+
+Viber's support documentation confirms a dedicated ChatGPT Tab and ChatGPT-powered features, subject to Viber version and regional availability. It does not document a public third-party API for embedding or controlling that native tab. Therefore:
+- Treat native ChatGPT Tab as a Viber-operated product capability.
+- Treat the Bot API as the candidate external channel integration for this repository.
+- Do not claim that a custom bot reproduces Viber's native ChatGPT Tab or receives its internal integration privileges.
+
+### Privacy and security review — preliminary findings
+
+1. The Viber native AI privacy article describes processing for Viber's own ChatGPT features. Its statements about model-training use and retention cannot be generalized to a third-party bot.
+2. The third-party bot path needs its own data inventory, purpose limitation, user-facing notice/consent, lawful basis, retention/deletion schedule, residency/subprocessor review, and contractual data-processing assessment.
+3. Inbound callback signature verification, replay/deduplication, tenant binding, subscription checks, token custody, payload bounds, outbound destination validation, and audit correlation are mandatory controls.
+4. The provider retry schedule means callback delivery can repeat. The system must acknowledge only after durable acceptance, or otherwise implement a safe reconciliation strategy; final acknowledgement behavior must be validated against the actual provider contract.
+5. No project-specific bot approval, commercial terms, rate limits/quotas, data-processing agreement, or regional eligibility has been supplied or verified.
+
+This is a desk review of public documentation, not legal advice, a penetration test, or formal security/privacy approval.
