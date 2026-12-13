@@ -17,11 +17,11 @@ Adopt a **channel-adapter architecture** in which Viber is an external communica
 
 The proposed logical path is:
 
-`Viber Client → Viber Platform Boundary → Channel Adapter / API Gateway → IPL Governance → Stateful Orchestrator → Agent Runtime / Model Provider`
+`Viber Client → Viber Platform Boundary → Channel Adapter / API Gateway → IPL Governance → Stateful Orchestrator → Agent Runtime → Tool Governance Gateway → Approved Model Provider / External Tools`
 
 Outbound delivery follows a separately validated path:
 
-`Agent Result → Response Validator → Channel Policy / Formatter → Viber Adapter → Viber Platform → User`
+`Agent Result → Response Validator → Channel Policy / Formatter → IPL Decision → Tool Governance Gateway → Viber Adapter → Viber Platform → User`
 
 All outbound calls to Viber and all other external tools must pass the IPL decision process and the Orchestrator-integrated Tool Governance Gateway before execution. The gateway evaluates identity, authorization scope, input, risk, safety, impact, reversibility, and approval requirements. Tool responses are validated after execution before they can influence state or be delivered.
 
