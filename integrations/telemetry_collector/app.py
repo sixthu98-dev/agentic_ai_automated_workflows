@@ -41,7 +41,7 @@ class TelemetryIngestRequest(BaseModel):
 
 
 def create_app(*, db_path: str | Path | None = None, api_key: str | None = None) -> FastAPI:
-    resolved_path = Path(db_path or os.getenv("TELEMETRY_DB_PATH", "/data/telemetry.sqlite3"))
+    resolved_path = Path(db_path or os.getenv("TELEMETRY_DB_PATH", ".runtime/telemetry.sqlite3"))
     resolved_key = api_key if api_key is not None else os.getenv("TELEMETRY_API_KEY", "")
 
     def connect() -> sqlite3.Connection:
