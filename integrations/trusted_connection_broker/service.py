@@ -71,6 +71,7 @@ class TenantConnectionBroker:
             open=True,
         )
         self._owns_pool = True
+        self._closed = False
 
     @classmethod
     def from_secret_files(cls) -> "TenantConnectionBroker":
@@ -134,5 +135,6 @@ class TenantConnectionBroker:
         }
 
     def close(self) -> None:
-        if self._owns_pool:
+        if self._owns_pool and not self._closed:
             self._pool.close()
+            self._closed = True
