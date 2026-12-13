@@ -22,7 +22,7 @@ REVOKE ALL ON TABLE private.tenant_context_keys FROM PUBLIC;
 CREATE OR REPLACE FUNCTION public.current_authenticated_tenant_id()
 RETURNS TEXT
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $function$
@@ -71,14 +71,9 @@ BEGIN
         RETURN NULL;
     END IF;
 
-    signed_payload := jsonb_build_object(
-        'issued_at', issued_at_epoch,
-        'key_id', context_key_id,
-        'nonce', context_nonce,
-        'principal_id', context_principal,
-        'tenant_id', context_tenant,
-        'version', 1
-    )::TEXT;
+    signed_payload := context_tenant || E'\\n' || context_principal || E'\\n'
+        || issued_at_epoch::TEXT || E'\\n' || context_nonce || E'\\n'
+        || context_key_id || E'\\n1';
 
     expected_signature := public.hmac(
         convert_to(signed_payload, 'UTF8'), signing_key, 'sha256'
