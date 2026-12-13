@@ -1,6 +1,7 @@
 name: Governed Engineering Control Loop
 
 on:
+  # Keep this target in sync with the stacked broker base branch workflow.
   pull_request:
     branches: [main, feat/authenticated-tenant-context-enforcement, feat/trusted-connection-broker-e2e]
   push:
