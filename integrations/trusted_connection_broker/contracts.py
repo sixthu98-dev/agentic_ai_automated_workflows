@@ -154,9 +154,11 @@ class RotationSnapshot:
     revoked_versions: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
-        versions = tuple(v for v in (self.active_version, self.staged_version) if v)
+        versions = tuple(v for v in (self.active_version, self.staged_version) if v is not None)
         if any(not v.strip() for v in versions + self.overlap_versions):
             raise ValueError("rotation versions must be non-empty")
+        if any(not version.strip() for version in self.revoked_versions):
+            raise ValueError("revoked versions must be non-empty")
         if len(set(self.overlap_versions)) != len(self.overlap_versions):
             raise ValueError("overlap versions must be unique")
         if set(versions) & self.revoked_versions:
