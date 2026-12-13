@@ -5,8 +5,6 @@ services:
       dockerfile: integrations/telemetry_collector/Dockerfile
     environment:
       TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:-local-development-telemetry-key}
-      TRUSTED_CONNECTION_BROKER_URL: ${TRUSTED_CONNECTION_BROKER_URL:-}
-      BROKER_SERVICE_TOKEN_FILE: /run/secrets/broker_service_token
       TELEMETRY_DB_PATH: /data/telemetry.sqlite3
     ports:
       - "127.0.0.1:8001:8001"
@@ -31,7 +29,7 @@ services:
     volumes:
       # Populate this host directory from a secret manager. Never commit its contents.
       - ${BROKER_SECRET_DIR:-/run/secrets}:/run/secrets:ro
-      - ./config/principal_tenant_mapping.example.json:/app/config/principal_tenant_mapping.json:ro
+      - ${BROKER_PRINCIPAL_MAPPING_FILE:-./config/principal_tenant_mapping.example.json}:/app/config/principal_tenant_mapping.json:ro
     expose:
       - "8002"
     healthcheck:
@@ -60,6 +58,8 @@ services:
       MODEL_NAME: ${MODEL_NAME:-perplexity/glm-5.3}
       TELEMETRY_COLLECTOR_URL: http://telemetry-collector:8001
       TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:-local-development-telemetry-key}
+      TRUSTED_CONNECTION_BROKER_URL: ${TRUSTED_CONNECTION_BROKER_URL:-}
+      BROKER_SERVICE_TOKEN_FILE: /run/secrets/broker_service_token
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
