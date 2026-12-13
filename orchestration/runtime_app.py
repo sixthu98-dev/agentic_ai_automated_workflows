@@ -84,6 +84,47 @@ def _configured_router(telemetry: ModelTelemetry) -> tuple[ModelRouter, bool]:
     return ModelRouter(policy=policy, providers=providers), bool(providers)
 
 
+class TenantContextInspectionResponse(BaseModel):
+    principal_id: str
+    tenant_id: str
+    database_verified_tenant_id: str
+    connection_context_cleared: bool
+
+
+class TrustedBrokerHttpClient:
+    """Narrow HTTP client; the orchestrator never receives DB or signing credentials."""
+
+    def __init__(self, *, endpoint: str, service_token_file: str, timeout_seconds: float = 4.0) -> None:
+        self._endpoint = endpoint.rstrip("/") + "/v1/tenant-context/inspect"
+        self._service_token_file = service_token_file
+        self._timeout = timeout_seconds
+
+    def inspect(self, identity_token: str) -> dict[str, object]:
+        from pathlib import Path
+
+        service_token = Path(self._service_token_file).read_text(encoding="utf-8").strip()
+        if not service_token:
+            raise RuntimeError("trusted broker service credential is unavailable")
+        body = b"{}"
+        request = urllib.request.Request(
+            self._endpoint,
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "X-Broker-Service-Token": service_token,
+                "X-Identity-Token": identity_token,
+            },
+        )
+        with urllib.request.urlopen(request, timeout=self._timeout) as response:
+            if response.status != 200:
+                raise RuntimeError("trusted broker rejected tenant context")
+            payload = json.loads(response.read().decode("utf-8"))
+        if not isinstance(payload, dict) or payload.get("connection_context_cleared") is not True:
+            raise RuntimeError("trusted broker returned an invalid connection-state result")
+        return payload
+
+
 def create_app(
     *, router: ModelRouter | None = None, api_key: str | None = None,
     telemetry: ModelTelemetry | None = None,
@@ -104,6 +145,12 @@ def create_app(
     app.state.model_router = resolved_router
     app.state.model_execution_configured = model_configured
     app.state.api_key = resolved_api_key
+    broker_url = os.getenv("TRUSTED_CONNECTION_BROKER_URL", "").strip()
+    broker_token_file = os.getenv("BROKER_SERVICE_TOKEN_FILE", "/run/secrets/broker_service_token")
+    app.state.trusted_broker = (
+        TrustedBrokerHttpClient(endpoint=broker_url, service_token_file=broker_token_file)
+        if broker_url else None
+    )
 
     def require_api_key(authorization: Annotated[str | None, Header()] = None) -> None:
         expected = app.state.api_key
@@ -124,6 +171,25 @@ def create_app(
             "status": "ready" if configured else "degraded",
             "model_execution_configured": configured,
         }
+
+    @app.post(
+        "/v1/security/tenant-context/inspect",
+        response_model=TenantContextInspectionResponse,
+        dependencies=[Depends(require_api_key)],
+    )
+    def inspect_tenant_context(
+        x_identity_token: Annotated[str | None, Header()] = None,
+    ) -> TenantContextInspectionResponse:
+        broker_client = app.state.trusted_broker
+        if broker_client is None:
+            raise HTTPException(status_code=503, detail="trusted connection broker is not configured")
+        if not x_identity_token:
+            raise HTTPException(status_code=401, detail="identity token is required")
+        try:
+            result = broker_client.inspect(x_identity_token)
+        except Exception:
+            raise HTTPException(status_code=502, detail="trusted tenant-context verification failed") from None
+        return TenantContextInspectionResponse(**result)
 
     @app.post(
         "/v1/models/complete", response_model=CompletionResponse,
