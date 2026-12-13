@@ -28,7 +28,7 @@ The inspection endpoint demonstrates the authenticated identity-to-database-cont
 
 ## Secret custody
 
-Mount these files into the broker container from a dedicated secret manager or protected host secret directory:
+Mount these files into the broker container from a dedicated secret manager or protected host secret directory. Ensure the mounted files are readable by the non-root broker UID 10001 and are not writable by the container:
 
 - broker_database_url — restricted PostgreSQL runtime credential, broker only.
 - identity_jwt_verification_key — issuer public verification key for RS256.
