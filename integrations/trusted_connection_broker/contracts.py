@@ -3,7 +3,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from types import MappingProxyType
 from typing import Mapping, Protocol, runtime_checkable
+
+
+def _require_aware_datetime(value: datetime | None, field_name: str) -> None:
+    if value is not None and (
+        not isinstance(value, datetime)
+        or value.tzinfo is None
+        or value.utcoffset() is None
+    ):
+        raise ValueError(f\"{field_name} must be a timezone-aware datetime\")
 
 
 @dataclass(frozen=True)
@@ -32,8 +42,14 @@ class SecretMetadata:
     def __post_init__(self) -> None:
         if not self.name.strip() or not self.version.strip():
             raise ValueError("secret name and version are required")
-        if self.created_at and self.expires_at and self.expires_at <= self.created_at:
+        _require_aware_datetime(self.created_at, "created_at")
+        _require_aware_datetime(self.expires_at, "expires_at")
+        if self.created_at is not None and self.expires_at is not None and self.expires_at <= self.created_at:
             raise ValueError("secret expiry must be later than creation")
+        copied_labels = dict(self.labels)
+        if any(not isinstance(k, str) or not isinstance(v, str) for k, v in copied_labels.items()):
+            raise ValueError("secret metadata labels must contain string keys and values")
+        object.__setattr__(self, "labels", MappingProxyType(copied_labels))
 
 
 @dataclass(frozen=True)
@@ -115,6 +131,8 @@ class PeerIdentity:
         )
         if any(not item.strip() for item in required):
             raise ValueError("peer identity fields are required")
+        _require_aware_datetime(self.not_before, "not_before")
+        _require_aware_datetime(self.expires_at, "expires_at")
         if self.expires_at <= self.not_before:
             raise ValueError("peer identity expiry must be later than not-before")
 
@@ -130,6 +148,7 @@ class IdentityEvidence:
             not isinstance(cert, bytes) or not cert for cert in self.peer_certificate_chain
         ):
             raise ValueError("a non-empty peer certificate chain is required")
+        _require_aware_datetime(self.observed_at, "observed_at")
 
 
 @runtime_checkable
@@ -152,32 +171,44 @@ class RotationSnapshot:
     staged_version: str | None = None
     overlap_versions: tuple[str, ...] = ()
     revoked_versions: frozenset[str] = frozenset()
+    retired_versions: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         versions = tuple(v for v in (self.active_version, self.staged_version) if v is not None)
         if any(not v.strip() for v in versions + self.overlap_versions):
             raise ValueError("rotation versions must be non-empty")
-        if any(not version.strip() for version in self.revoked_versions):
-            raise ValueError("revoked versions must be non-empty")
+        if any(not version.strip() for version in self.revoked_versions | self.retired_versions):
+            raise ValueError("retired and revoked versions must be non-empty")
         if len(set(self.overlap_versions)) != len(self.overlap_versions):
             raise ValueError("overlap versions must be unique")
-        if set(versions) & self.revoked_versions:
-            raise ValueError("revoked versions cannot be active or staged")
-        if set(self.overlap_versions) & self.revoked_versions:
-            raise ValueError("revoked versions cannot remain in overlap")
+        if self.active_version is not None and self.active_version == self.staged_version:
+            raise ValueError("active and staged versions must differ")
+        if set(versions) & (self.revoked_versions | self.retired_versions):
+            raise ValueError("retired or revoked versions cannot be active or staged")
+        if set(self.overlap_versions) & (self.revoked_versions | self.retired_versions):
+            raise ValueError("retired or revoked versions cannot remain in overlap")
+        if self.overlap_versions and (
+            (self.active_version is not None and self.active_version not in self.overlap_versions)
+            or (self.staged_version is not None and self.staged_version not in self.overlap_versions)
+        ):
+            raise ValueError("active and staged versions must be represented in an existing overlap")
 
     def stage(self, version: str) -> "RotationSnapshot":
         if not version.strip() or version == self.active_version:
             raise ValueError("staged version must be new and non-empty")
         if self.staged_version is not None:
             raise ValueError("a rotation is already staged")
-        if version in self.revoked_versions:
-            raise ValueError("revoked version cannot be staged")
+        if version in self.revoked_versions or version in self.retired_versions or version in self.overlap_versions:
+            raise ValueError("previously used, retired, or revoked version cannot be re-staged")
+        if self.overlap_versions and self.overlap_versions != (self.active_version,):
+            raise ValueError("retire prior overlap versions before staging another rotation")
         return replace(self, staged_version=version)
 
     def begin_overlap(self) -> "RotationSnapshot":
         if self.active_version is None or self.staged_version is None:
             raise ValueError("active and staged versions are required for overlap")
+        if self.overlap_versions and self.overlap_versions != (self.active_version,):
+            raise ValueError("prior overlap versions must be retired before beginning another overlap")
         return replace(
             self,
             overlap_versions=(self.active_version, self.staged_version),
@@ -199,6 +230,7 @@ class RotationSnapshot:
         return replace(
             self,
             overlap_versions=tuple(v for v in self.overlap_versions if v != version),
+            retired_versions=self.retired_versions | {version},
         )
 
     def revoke(self, version: str) -> "RotationSnapshot":
@@ -210,4 +242,5 @@ class RotationSnapshot:
             staged_version=None if self.staged_version == version else self.staged_version,
             overlap_versions=tuple(v for v in self.overlap_versions if v != version),
             revoked_versions=self.revoked_versions | {version},
+            retired_versions=self.retired_versions - {version},
         )
