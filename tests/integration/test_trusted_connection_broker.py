@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import os
+import socket
+import threading
 import time
 
 import jwt
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 from psycopg_pool import ConnectionPool
 
 from integrations.trusted_connection_broker.app import create_app
 from integrations.trusted_connection_broker.service import TenantConnectionBroker, _reset_connection
+from orchestration.runtime_app import create_app as create_orchestrator_app
 
 
 pytestmark = [
@@ -105,4 +109,52 @@ def test_broker_rejects_unmapped_principal_and_missing_service_auth() -> None:
             )
             assert unauthenticated.status_code == 401
     finally:
+        broker.close()
+
+
+def test_orchestrator_to_broker_to_postgres_over_http(monkeypatch, tmp_path) -> None:
+    broker = _broker()
+    broker_app = create_app(broker=broker, service_token="ci-broker-service-token")
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(128)
+    port = listener.getsockname()[1]
+    server = uvicorn.Server(
+        uvicorn.Config(broker_app, log_level="error", lifespan="off")
+    )
+    thread = threading.Thread(
+        target=server.run, kwargs={"sockets": [listener]}, daemon=True
+    )
+    thread.start()
+    try:
+        deadline = time.monotonic() + 10
+        while not server.started and thread.is_alive() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert server.started, "trusted broker HTTP server did not start"
+
+        service_token_file = tmp_path / "broker-service-token"
+        service_token_file.write_text("ci-broker-service-token", encoding="utf-8")
+        monkeypatch.setenv(
+            "TRUSTED_CONNECTION_BROKER_URL", f"http://127.0.0.1:{port}"
+        )
+        monkeypatch.setenv("BROKER_SERVICE_TOKEN_FILE", str(service_token_file))
+        orchestrator_app = create_orchestrator_app(api_key="ci-orchestrator-token")
+        with TestClient(orchestrator_app) as client:
+            response = client.post(
+                "/v1/security/tenant-context/inspect",
+                headers={
+                    "Authorization": "Bearer ci-orchestrator-token",
+                    "X-Identity-Token": _token(),
+                },
+            )
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        assert payload["principal_id"] == "principal-a"
+        assert payload["tenant_id"] == "tenant-a"
+        assert payload["database_verified_tenant_id"] == "tenant-a"
+        assert payload["connection_context_cleared"] is True
+    finally:
+        server.should_exit = True
+        thread.join(timeout=5)
+        listener.close()
         broker.close()
