@@ -1,0 +1,46 @@
+services:
+  telemetry-collector:
+    build:
+      context: .
+      dockerfile: integrations/telemetry_collector/Dockerfile
+    environment:
+      TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:-local-development-telemetry-key}
+      TELEMETRY_DB_PATH: /data/telemetry.sqlite3
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - telemetry-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: orchestration/Dockerfile
+    environment:
+      ORCHESTRATOR_API_KEY: ${ORCHESTRATOR_API_KEY:-local-development-orchestrator-key}
+      PERPLEXITY_API_KEY: ${PERPLEXITY_API_KEY:-}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-perplexity}
+      MODEL_NAME: ${MODEL_NAME:-perplexity/glm-5.3}
+      TELEMETRY_COLLECTOR_URL: http://telemetry-collector:8001
+      TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:-local-development-telemetry-key}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      telemetry-collector:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  telemetry-data:
