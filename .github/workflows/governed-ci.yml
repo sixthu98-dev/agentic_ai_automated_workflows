@@ -90,10 +90,14 @@ jobs:
           APP_PASSWORD="$(openssl rand -hex 32)"
           echo "::add-mask::$APP_PASSWORD"
 
+          mkdir -p artifacts/postgresql-rls
+
           psql --no-psqlrc --set=ON_ERROR_STOP=1 \
             --host=127.0.0.1 --username=postgres --dbname=claim_check_test \
-            --set=app_password="$APP_PASSWORD" \
-            --command="CREATE ROLE claim_check_ci LOGIN PASSWORD :'app_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;"
+            --set=app_password="$APP_PASSWORD" <<'SQL'
+          CREATE ROLE claim_check_ci LOGIN PASSWORD :'app_password'
+            NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+          SQL
 
           psql --no-psqlrc --set=ON_ERROR_STOP=1 \
             --host=127.0.0.1 --username=postgres --dbname=claim_check_test \
