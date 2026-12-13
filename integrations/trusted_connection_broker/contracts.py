@@ -188,10 +188,9 @@ class RotationSnapshot:
         if set(self.overlap_versions) & (self.revoked_versions | self.retired_versions):
             raise ValueError("retired or revoked versions cannot remain in overlap")
         if self.overlap_versions and (
-            (self.active_version is not None and self.active_version not in self.overlap_versions)
-            or (self.staged_version is not None and self.staged_version not in self.overlap_versions)
+            self.active_version is not None and self.active_version not in self.overlap_versions
         ):
-            raise ValueError("active and staged versions must be represented in an existing overlap")
+            raise ValueError("active version must be represented in an existing overlap")
 
     def stage(self, version: str) -> "RotationSnapshot":
         if not version.strip() or version == self.active_version:
