@@ -105,8 +105,12 @@ Implementation files:
 
 The staging adapter stores original ZIP bytes in PostgreSQL `BYTEA` alongside
 metadata. Both evidence and verification-event tables use FORCE ROW LEVEL
-SECURITY. The runtime role receives SELECT and INSERT only on these tables;
-database triggers reject UPDATE and DELETE. Registration independently computes
+SECURITY. Tenant identity is resolved from the authenticated PostgreSQL
+`session_user` through a SECURITY DEFINER function and an administrator-owned
+login-role-to-tenant mapping table. The runtime role cannot read or alter that
+mapping and cannot override its tenant by setting a custom session GUC. The
+runtime role receives SELECT and INSERT only on the evidence tables; database
+triggers reject UPDATE and DELETE. Registration independently computes
 SHA-256, is idempotent for the source identity, and rejects a changed digest.
 Verification history is append-only and the current status is read from the
 latest verification event.
@@ -130,8 +134,11 @@ python scripts/register_preserved_evidence.py \
 ```
 
 The workflow's PostgreSQL integration job uses an ephemeral CI database and
-a generated test-only password. It validates the migration and tenant-scoped
-adapter behavior; it is not the durable staging destination. The staging
+a generated test-only application password. It maps the test login principal
+to `aras-evidence-ci`, verifies FORCE RLS, and attempts a custom-GUC tenant
+override against a separately seeded tenant row. The test proves that the
+override cannot reveal the other tenant's evidence. This ephemeral database
+is not the durable staging destination. The staging
 secret reference must be provisioned in the GitHub Environment by an authorized
 administrator. No database credential is stored in source control.
 
