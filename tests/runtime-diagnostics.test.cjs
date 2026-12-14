@@ -30,7 +30,7 @@ function fixture(overrides = {}) {
     manifest: {
       schema_version: "1.1",
       tooling: { devcontainer_cli: { version: cliVersion, node_version: "22.23.5", npm_version: "10.9.9" } },
-      runtimes: { node: { major: 22, install_command: "npm ci --no-audit --no-fund" }, python: { major_minor: "3.12" } },
+      runtimes: { node: { major: 22, install_command: "npm ci --no-audit --no-fund" }, python: { major_minor: "3.12", version: "3.12.16" } },
       devcontainer: {
         image,
         features: { [featureRef]: {} },
