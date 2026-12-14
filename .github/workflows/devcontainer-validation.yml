@@ -126,7 +126,7 @@ jobs:
           docker exec --workdir /workspaces/agentic_ai_automated_workflows "$CONTAINER_ID" sh -lc '
             set -eu
             test "$(id -un)" = "node"
-            node -e "if (process.versions.node.split('.')[0] !== '22') process.exit(1)"
+            node -e "if (Number.parseInt(process.versions.node, 10) !== 22) process.exit(1)"
             node --version
             npm --version
             command -v gh
