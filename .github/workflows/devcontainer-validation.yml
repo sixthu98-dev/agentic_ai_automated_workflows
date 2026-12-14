@@ -65,7 +65,7 @@ jobs:
           assert.equal(m.schema_version, '1.1');
           assert.equal(m.runtimes.node.major, 22);
           assert.equal(m.runtimes.python.major_minor, '3.12');
-          assert.match(m.tooling.devcontainer_cli.version, /^\\d+\\.\\d+\\.\\d+$/);
+          assert.match(m.tooling.devcontainer_cli.version, /^\d+\.\d+\.\d+$/);
           assert.equal(c.image, m.devcontainer.image);
           assert.match(c.image, /@sha256:[a-f0-9]{64}$/);
           assert.equal(c.containerUser, m.devcontainer.container_user);
@@ -85,11 +85,15 @@ jobs:
           const locked = Object.keys(lock.features || {}).map((value) => value.toLowerCase()).sort();
           assert.deepEqual(locked, configured, 'every configured Feature must have exactly one lock entry');
           for (const [reference, entry] of Object.entries(lock.features)) {
-            const match = reference.match(/:(\\d+\\.\\d+\\.\\d+)$/);
+            const match = reference.match(/:(\d+\.\d+\.\d+)$/);
             assert.ok(match, `Feature reference must use an exact semantic version: ${reference}`);
             const packageName = reference.slice(0, -match[0].length);
             assert.equal(entry.version, match[1]);
-            assert.match(entry.resolved, new RegExp('^' + packageName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '@sha256:[a-f0-9]{64}$'));
+            const resolvedPrefix = packageName + '@sha256:';
+            assert.ok(entry.resolved.startsWith(resolvedPrefix));
+            const digest = entry.resolved.slice(resolvedPrefix.length);
+            assert.match(digest, /^[a-f0-9]{64}$/);
+            assert.equal(entry.integrity, 'sha256:' + digest);
             assert.equal(entry.integrity, entry.resolved.split('@').pop());
           }
           NODE
