@@ -6,6 +6,8 @@ on:
     paths:
       - ".devcontainer/**"
       - ".github/dependabot.yml"
+      - ".github/tooling/**"
+      - ".devcontainer/post-create.sh"
       - ".github/workflows/devcontainer-validation.yml"
       - "runtime-manifest.json"
       - "scripts/runtime_diagnostics.cjs"
@@ -42,14 +44,20 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install pinned Dev Container CLI
+      - name: Resolve and install the pinned Dev Container CLI toolchain
         shell: bash
         run: |
           set -euo pipefail
           CLI_VERSION="$(node -p "require('./runtime-manifest.json').tooling.devcontainer_cli.version")"
-          npm install --global --no-audit --no-fund "@devcontainers/cli@${CLI_VERSION}"
-          test "$(devcontainer --version)" = "${CLI_VERSION}"
-          devcontainer --version
+          TOOLCHAIN_DIR=".github/tooling/devcontainer-cli"
+          npm install --package-lock-only --ignore-scripts --prefix "$TOOLCHAIN_DIR" --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/devcontainer-cli"
+          cp "$TOOLCHAIN_DIR/package.json" "$TOOLCHAIN_DIR/package-lock.json" "$RUNNER_TEMP/devcontainer-cli/"
+          npm ci --ignore-scripts --prefix "$RUNNER_TEMP/devcontainer-cli" --no-audit --no-fund
+          CLI_BIN="$RUNNER_TEMP/devcontainer-cli/node_modules/.bin/devcontainer"
+          test "$("$CLI_BIN" --version)" = "$CLI_VERSION"
+          echo "$RUNNER_TEMP/devcontainer-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          "$CLI_BIN" --version
 
       - name: Validate runtime manifest and Dev Container contract
         shell: bash
@@ -74,7 +82,7 @@ jobs:
           assert.equal(c.remoteUser, 'node');
           assert.equal(c.init, true);
           assert.equal(c.privileged, false);
-          assert.equal(c.postCreateCommand, 'npm ci');
+          assert.equal(c.postCreateCommand, 'bash .devcontainer/post-create.sh');
           assert.equal(c.postCreateCommand, m.devcontainer.post_create_command);
           assert.deepEqual(c.features, m.devcontainer.features);
           assert.deepEqual(c.forwardPorts, [3000]);
@@ -126,12 +134,12 @@ jobs:
           docker exec --workdir /workspaces/agentic_ai_automated_workflows "$CONTAINER_ID" sh -lc '
             set -eu
             test "$(id -un)" = "node"
+            test "$(cat /tmp/devcontainer-post-create.status)" = "PASS"
             node -e "if (Number.parseInt(process.versions.node, 10) !== 22) process.exit(1)"
             node --version
             npm --version
             command -v gh
             gh --version
-            test -d node_modules
             npm ls --depth=0
             npm run test:ci
           ' 2>&1 | tee container-runtime.log
@@ -185,6 +193,8 @@ jobs:
             docker-port-3000.txt
             container-runtime.log
             runtime-evidence/
+            .github/tooling/devcontainer-cli/package.json
+            .github/tooling/devcontainer-cli/package-lock.json
             port-3000-response.txt
             docker-ps.txt
           if-no-files-found: warn
