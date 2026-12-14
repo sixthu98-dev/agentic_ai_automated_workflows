@@ -36,7 +36,8 @@ function hasValidFeatureLock(devcontainer, devcontainerLock) {
 function hasValidNpmPackageLock(packageJson, lock) {
   if (!packageJson || !lock || lock.lockfileVersion !== 3 || !lock.packages) return false;
   const pinnedVersion = packageJson.dependencies && packageJson.dependencies["@devcontainers/cli"];
-  const rootVersion = lock.packages[""] &&
+  const root = lock.packages[""];
+  const rootVersion = root && root.dependencies && root.dependencies["@devcontainers/cli"];
     lock.packages[""].dependencies &&
     lock.packages[""].dependencies["@devcontainers/cli"];
   const cliEntry = lock.packages["node_modules/@devcontainers/cli"];
