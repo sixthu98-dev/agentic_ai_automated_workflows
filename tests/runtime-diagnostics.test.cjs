@@ -11,12 +11,14 @@ const cliVersion = "0.91.0";
 
 function fixture(overrides = {}) {
   const cliPackageJson = {
+    engines: { node: "22.23.5" },
+    packageManager: "npm@10.9.9",
     dependencies: { "@devcontainers/cli": cliVersion }
   };
   const cliPackageLock = {
     lockfileVersion: 3,
     packages: {
-      "": { dependencies: { "@devcontainers/cli": cliVersion } },
+      "": { engines: { node: "22.23.5" }, dependencies: { "@devcontainers/cli": cliVersion } },
       "node_modules/@devcontainers/cli": {
         version: cliVersion,
         resolved: "https://registry.npmjs.org/@devcontainers/cli/-/cli-0.91.0.tgz",
@@ -27,7 +29,7 @@ function fixture(overrides = {}) {
   return {
     manifest: {
       schema_version: "1.1",
-      tooling: { devcontainer_cli: { version: cliVersion } },
+      tooling: { devcontainer_cli: { version: cliVersion, node_version: "22.23.5", npm_version: "10.9.9" } },
       runtimes: { node: { major: 22, install_command: "npm ci --no-audit --no-fund" }, python: { major_minor: "3.12" } },
       devcontainer: {
         image,
@@ -77,7 +79,7 @@ function fixture(overrides = {}) {
 test("reports PASS when all runtime boundary checks have evidence", () => {
   const report = buildReport(fixture());
   assert.equal(report.status, "PASS");
-  assert.equal(report.checks.length, 15);
+  assert.equal(report.checks.length, 16);
   assert.deepEqual(report.errors, []);
 });
 
@@ -140,10 +142,22 @@ test("fails when the CLI manifest version differs from the runtime manifest", ()
   assert.ok(report.errors.includes("devcontainer_cli_version_pin"));
 });
 
+test("fails when the CLI package manager toolchain is not exactly pinned", () => {
+  const report = buildReport(fixture({
+    cliPackageJson: {
+      engines: { node: ">=22 <23" },
+      packageManager: "npm@latest",
+      dependencies: { "@devcontainers/cli": cliVersion }
+    }
+  }));
+  assert.equal(report.status, "FAIL");
+  assert.ok(report.errors.includes("devcontainer_cli_node_npm_pin"));
+});
+
 test("renders one JUnit testcase per boundary check and records failures", () => {
   const report = buildReport(fixture({ sourceSha: "" }));
   const xml = renderJUnit(report);
-  assert.match(xml, /tests="15"/);
+  assert.match(xml, /tests="16"/);
   assert.match(xml, /failures="1"/);
   assert.match(xml, /name="source_commit_sha"/);
 });
