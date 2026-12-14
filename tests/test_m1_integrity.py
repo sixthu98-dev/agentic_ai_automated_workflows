@@ -1,7 +1,7 @@
 import hashlib
 from pathlib import Path
 import pytest
-from verification.m1_integrity import canonical_json_bytes, record_integrity_payload, write_integrity_fields, verify_record_integrity
+from verification.m1_integrity import canonical_json_bytes, artifact_manifest, record_integrity_payload, write_integrity_fields, verify_record_integrity
 
 def _record(raw):
     return {
@@ -38,6 +38,6 @@ def test_artifact_mutation_rejected(tmp_path):
 
 def test_record_mutation_rejected(tmp_path):
     raw=b"<testsuite/>"; (tmp_path/"junit.xml").write_bytes(raw)
-    record=write_integrity_fields(tmp_path,_record(raw)); record["head_sha"]="f"*40
+    record=write_integrity_fields(tmp_path,_record(raw))\n    (tmp_path/"SHA256SUMS.json").write_bytes(canonical_json_bytes(artifact_manifest(tmp_path,record))+b"\\n")\n    record["head_sha"]="f"*40
     with pytest.raises(ValueError,match="EVIDENCE_RECORD_CANONICAL_HASH_MISMATCH"):
         verify_record_integrity(tmp_path,record)
