@@ -31,6 +31,8 @@ The roadmap evolves one provider-neutral system core with three provider profile
 
 ### Phase 0 — Architecture and enterprise requirement baseline
 
+**Working status:** Prepared for owner review; NOT COMPLETE / NOT APPROVED. Companion artifacts: [Enterprise Requirements Inventory](../architecture/phase-0-enterprise-requirements-inventory.md), [Data Classification Standard](../architecture/phase-0-data-classification-standard.md), and [Tenant Isolation Decision Matrix](../architecture/phase-0-tenant-isolation-decision-matrix.md). The current repository is public; no enterprise/customer records or accountable owner approvals are registered in this intake.
+
 **Objective:** Complete enterprise and workload inventory before provider-specific build-out.
 
 **Work items:**
