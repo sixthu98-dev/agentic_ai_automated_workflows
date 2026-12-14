@@ -42,6 +42,8 @@ function hasValidNpmPackageLock(packageJson, lock) {
   const cliEntry = lock.packages["node_modules/@devcontainers/cli"];
   if (!pinnedVersion || pinnedVersion !== rootVersion || !cliEntry || cliEntry.version !== pinnedVersion) return false;
 
+  if (!root.engines || root.engines.node !== packageJson.engines.node) return false;
+
   const entries = Object.entries(lock.packages).filter(([key]) => key !== "");
   if (entries.length === 0) return false;
   return entries.every(([, entry]) => {
@@ -67,6 +69,8 @@ function buildReport(input) {
   const checks = [
     { id: "source_commit_sha", pass: /^[0-9a-f]{40}$/i.test(sourceSha || ""), detail: "Source commit SHA is a full 40-character hexadecimal value." },
     { id: "node_runtime", pass: Number(String(nodeVersion).split(".")[0]) === expectedNode, detail: "Effective Node.js major version matches runtime-manifest.json." },
+    { id: "node_runtime_exact", pass: nodeVersion === expectedCliNode, detail: "Effective Node.js patch version matches the pinned CLI toolchain version." },
+    { id: "npm_runtime_exact", pass: npmVersion === expectedCliNpm, detail: "Effective npm version matches the pinned CLI toolchain version." },
     { id: "remote_user", pass: runtimeUser === manifest.devcontainer.remote_user && runtimeUser === devcontainer.remoteUser, detail: "Effective development-session user matches the manifest and Dev Container configuration." },
     { id: "container_user", pass: runtimeUser === manifest.devcontainer.container_user && runtimeUser === devcontainer.containerUser, detail: "Effective default container user matches the least-privilege container-user contract." },
     { id: "devcontainer_image", pass: devcontainer.image === manifest.devcontainer.image, detail: "Dev Container image reference matches the runtime manifest." },
@@ -79,7 +83,7 @@ function buildReport(input) {
     { id: "devcontainer_cli_version_pin", pass: cliPackageVersion === expectedCli, detail: "The CI Dev Container CLI package version matches the runtime manifest exactly." },
     { id: "devcontainer_cli_node_npm_pin", pass: cliPackageJson.engines && cliPackageJson.engines.node === expectedCliNode && cliPackageJson.packageManager === "npm@" + expectedCliNpm, detail: "The CLI lock is generated and installed using the exact Node.js and npm versions in the runtime manifest." },
     { id: "devcontainer_cli_transitive_lock", pass: hasValidNpmPackageLock(cliPackageJson, cliPackageLock) && Boolean(fileHashes[".github/tooling/devcontainer-cli/package-lock.json"]), detail: "The CLI package and every transitive npm package are covered by lockfile v3 and registry SHA-512 integrity entries." },
-    { id: "python_ci_runtime", pass: typeof pythonVersion === "string" && pythonVersion.startsWith(expectedPython + "."), detail: "GitHub Actions runner Python version matches the runtime manifest." },
+    { id: "python_ci_runtime", pass: typeof pythonVersion === "string" && pythonVersion === manifest.runtimes.python.version && pythonVersion.startsWith(expectedPython + "."), detail: "GitHub Actions runner Python patch version matches the runtime manifest exactly." },
     { id: "npm_dependency_tree", pass: npmListExitCode === 0, detail: "npm ls --depth=0 completed successfully." }
   ];
   return {
