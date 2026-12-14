@@ -21,7 +21,7 @@ function hasValidFeatureLock(devcontainer, devcontainerLock) {
   if (JSON.stringify(lockedKeys) !== JSON.stringify(configuredKeys)) return false;
 
   return configuredFeatures.every((reference) => {
-    const match = reference.match(/:(\\d+\\.\\d+\\.\\d+)$/);
+    const match = reference.match(/:(\d+\.\d+\.\d+)$/);
     if (!match) return false;
     const packageName = reference.slice(0, -match[0].length);
     const entry = lockedFeatures[reference.toLowerCase()];
