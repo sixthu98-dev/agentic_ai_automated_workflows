@@ -5,6 +5,7 @@ This is a test harness for SQLiteControlPlaneStore, not a production worker.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import time
@@ -57,15 +58,27 @@ def pause_at_boundary(marker: Path, outcome: dict | None = None) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", required=True)
-    parser.add_argument("--stage", choices=("before_effect", "after_effect", "after_replay", "resume"), required=True)
+    parser.add_argument("--stage", choices=("during_effect_transaction", "after_effect", "after_replay", "resume"), required=True)
     parser.add_argument("--marker")
     args = parser.parse_args()
 
     store = SQLiteControlPlaneStore(args.db)
     try:
         run, duplicate_run = store.create_run(request(), "m1-sqlite-worker", "1.0")
-        if args.stage == "before_effect":
-            pause_at_boundary(Path(args.marker), {"run_duplicate": duplicate_run})
+        if args.stage == "during_effect_transaction":
+            original_transaction = store.transaction
+
+            @contextmanager
+            def pause_before_commit():
+                with original_transaction() as db:
+                    yield db
+                    pause_at_boundary(
+                        Path(args.marker),
+                        {"boundary": "effect_inserted_before_transaction_commit"},
+                    )
+
+            # Run the real execute_effect INSERT, then block before commit.
+            store.transaction = pause_before_commit
         first, first_duplicate = effect(store)
         if args.stage == "after_effect":
             pause_at_boundary(Path(args.marker), {
