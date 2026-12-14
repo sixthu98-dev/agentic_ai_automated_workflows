@@ -94,6 +94,16 @@ def test_tenant_scoping_and_database_immutable_triggers(store):
     with psycopg.connect(os.environ["ARAS_EVIDENCE_DATABASE_URL"]) as connection:
         connection.execute(
             "SELECT set_config('app.current_tenant_id', %s, false)",
+            ("another-tenant",),
+        )
+        invisible = connection.execute(
+            "SELECT count(*) FROM aras_evidence_records WHERE evidence_id=%s",
+            (record.evidence_id,),
+        ).fetchone()
+        assert invisible == (0,)
+
+        connection.execute(
+            "SELECT set_config('app.current_tenant_id', %s, false)",
             (store._tenant_id,),
         )
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
