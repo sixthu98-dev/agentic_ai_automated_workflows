@@ -87,3 +87,19 @@ These components are building blocks, not completed M1 acceptance:
 5. The strict evidence validator and new tests have been added to the governed CI test command, but a post-change GitHub Actions run has not yet been observed for the latest branch head.
 
 Accordingly, no current bundle can be declared `M1 Evidence Contract: VERIFIED` from these implementation changes alone. The packager intentionally emits `verdict=UNVERIFIED`; production approval remains `NOT_GRANTED`.
+
+### CI evidence for this implementation revision
+
+Workflow run 509 completed against head SHA `ac9fb7e0dcdf5ee1b0b7b73cde6510f1b14adcad`:
+
+- Governed verification pipeline: PASS; strict M1 contract JUnit: 39 tests, 0 failures, 0 errors, 0 skips.
+- PostgreSQL FORCE RLS integration: PASS.
+- Full regression: 140 passed, 19 skipped; Docker Compose smoke test passed.
+- Native runtime conformance: LangGraph 6/6, OpenAI Agents SDK 6/6, Google ADK 6/6; aggregate 18/18, zero failures/errors/skips.
+- All four workflow jobs: PASS.
+- Dedicated M1 JUnit artifact was uploaded separately as `m1-contract-test-evidence-49397717527-1`; it is not overwritten by the downstream governed-verification job.
+
+The native aggregate report binds to the workflow head SHA and continues to record
+`production_approval=NOT_GRANTED`. The 39 passing contract tests validate the
+implementation components and negative controls; they are not the missing 13
+actual M1 fault-injection executions.
