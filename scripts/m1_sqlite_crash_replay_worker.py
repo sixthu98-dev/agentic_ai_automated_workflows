@@ -9,6 +9,9 @@ import hashlib
 import json
 import time
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from aras_runtime.contracts import RuntimeRequest
 from aras_runtime.control_plane import SQLiteControlPlaneStore
