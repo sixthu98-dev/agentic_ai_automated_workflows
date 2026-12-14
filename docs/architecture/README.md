@@ -2,6 +2,12 @@
 
 This directory contains architecture decisions and specifications for distributed inference, Physical AI, Edge AI and governed change verification.
 
+## Phase 0 — Enterprise baseline
+
+- [Enterprise Requirements Inventory](phase-0-enterprise-requirements-inventory.md)
+- [Data Classification and Handling Standard](phase-0-data-classification-standard.md)
+- [Tenant Isolation Decision Matrix](phase-0-tenant-isolation-decision-matrix.md)
+
 ## Architecture baseline
 
 - [Multi-Enterprise Cloud Environment ADR — AWS, Azure and Self-hosted](multi-enterprise-cloud-environment-adr.md)
