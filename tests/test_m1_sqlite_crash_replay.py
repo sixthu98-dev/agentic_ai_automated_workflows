@@ -11,6 +11,9 @@ from pathlib import Path
 
 import pytest
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
 from aras_runtime.errors import IdempotencyConflict
 from aras_runtime.control_plane import SQLiteControlPlaneStore
 
