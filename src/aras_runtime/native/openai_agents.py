@@ -38,6 +38,8 @@ class OpenAIAgentsDriver:
         from agents import Agent
         from agents.tool import function_tool
         from agents.run_context import RunContextWrapper
+        # function_tool resolves postponed/local annotations using function globals.
+        globals()["RunContextWrapper"] = RunContextWrapper
 
         model = ScriptedAgentsModel(
             tool_name="aras_governed_action",

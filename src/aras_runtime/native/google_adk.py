@@ -102,7 +102,7 @@ class GoogleADKDriver:
         )
         runner = Runner(
             app=app,
-            session_service=DatabaseSessionService(db_url=f"sqlite:///{self.database_path}"),
+            session_service=DatabaseSessionService(db_url=f"sqlite+aiosqlite:///{self.database_path}"),
             auto_create_session=False,
         )
         return runner, agent, app_name, user_id, session_id

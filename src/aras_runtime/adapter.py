@@ -120,7 +120,7 @@ class GovernedRuntimeAdapter:
                 tool_name=approval["tool_name"], resource_scope=json.loads(approval["resource_scope_json"]),
                 arguments=args, arguments_sha256=approval["arguments_sha256"],
                 effect_key=approval["effect_key"], policy_context_ref=approval["policy_context_ref"],
-                correlation_id=row["correlation_id"], traceparent=row["traceparent"], approval_ref=f"approval:{token_hash}",
+                correlation_id=row["correlation_id"], traceparent=json.loads(row["request_json"]).get("traceparent"), approval_ref=f"approval:{token_hash}",
             )
             decision = await self._authorize_fail_closed(intent)
             if decision.outcome != GatewayOutcome.ALLOW:
@@ -162,7 +162,7 @@ class GovernedRuntimeAdapter:
             tool_name=tool_name, resource_scope={"resource_id": resource_id},
             arguments=args, arguments_sha256=args_hash, effect_key=effect_key,
             policy_context_ref=row["policy_context_ref"], correlation_id=row["correlation_id"],
-            traceparent=row["traceparent"],
+            traceparent=json.loads(row["request_json"]).get("traceparent"),
         )
         self._emit_from_row(row, "tool.proposed", int(row["state_version"]),
                             {"tool_name": tool_name, "resource_id": resource_id, "arguments_sha256": args_hash})
