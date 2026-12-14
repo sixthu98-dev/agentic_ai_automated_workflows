@@ -23,7 +23,10 @@ def main()->int:
         record=json.loads((root/"evidence_record.json").read_text(encoding="utf-8"))
         structural=validate_m1_bundle(root.parent,expected_head_sha=a.head_sha)
         if structural.get("status")!="PASS": raise ValueError("INDEPENDENT_REVALIDATION_FAILED")
-        integrity=verify_record_integrity(root,record)\n        provenance=json.loads((root/"image-provenance.json").read_text(encoding="utf-8"))\n        if provenance.get("schema_version")!="aras-image-provenance.v1" or provenance.get("image_digest")!=record.get("image_digest") or "@"+record.get("image_digest","") not in provenance.get("image_ref",""):\n            raise ValueError("ACTUAL_IMAGE_PROVENANCE_MISMATCH")
+        integrity=verify_record_integrity(root,record)
+        provenance=json.loads((root/"image-provenance.json").read_text(encoding="utf-8"))
+        if provenance.get("schema_version")!="aras-image-provenance.v1" or provenance.get("image_digest")!=record.get("image_digest") or "@"+record.get("image_digest","") not in provenance.get("image_ref",""):
+            raise ValueError("ACTUAL_IMAGE_PROVENANCE_MISMATCH")
         private=Ed25519PrivateKey.from_private_bytes(base64.b64decode(encoded,validate=True))
         envelope={
           "schema_version":"aras-plane3-attestation.v1","plane":"plane-3","attestor_id":a.attestor_id,
