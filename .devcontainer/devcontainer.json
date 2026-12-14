@@ -10,7 +10,7 @@
   },
   "forwardPorts": [3000],
   "appPort": ["3000:3000"],
-  "postCreateCommand": "npm ci",
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
   "customizations": {
     "vscode": {
       "extensions": ["dbaeumer.vscode-eslint"],
