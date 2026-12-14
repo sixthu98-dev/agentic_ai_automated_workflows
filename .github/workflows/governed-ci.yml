@@ -117,6 +117,8 @@ jobs:
           echo "ARAS_EVIDENCE_TENANT_ID=aras-evidence-ci" >> "$GITHUB_ENV"
       - name: Execute FORCE RLS integration tests and collect evidence
         shell: bash
+        env:
+          PYTHONPATH: .
         run: |
           set -euo pipefail
           mkdir -p artifacts/postgresql-rls
