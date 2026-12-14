@@ -18,7 +18,7 @@ def main() -> int:
     root=Path(a.bundle).resolve()
     try:
         record=json.loads((root/"evidence_record.json").read_text())
-        integrity=verify_record_integrity(root,record)
+        integrity=verify_record_integrity(root,record)\n        provenance=json.loads((root/"image-provenance.json").read_text(encoding="utf-8"))\n        if provenance.get("schema_version")!="aras-image-provenance.v1" or provenance.get("image_digest")!=record.get("image_digest") or "@"+record.get("image_digest","") not in provenance.get("image_ref",""):\n            raise ValueError("ACTUAL_IMAGE_PROVENANCE_MISMATCH")
         envelope=json.loads((root/a.attestation).read_text())
         required={"schema_version","plane","attestor_id","evidence_id","trace_id","gate_id","head_sha","image_digest","canonical_sha256","manifest_sha256","signature"}
         if not isinstance(envelope,dict) or set(envelope)!=required: raise ValueError("ATTESTATION_SCHEMA_INVALID")
