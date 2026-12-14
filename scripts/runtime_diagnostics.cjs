@@ -39,7 +39,8 @@ function hasValidNpmPackageLock(packageJson, lock) {
   const rootVersion = lock.packages[""] &&
     lock.packages[""].dependencies &&
     lock.packages[""].dependencies["@devcontainers/cli"];
-  if (!pinnedVersion || pinnedVersion !== rootVersion) return false;
+  const cliEntry = lock.packages["node_modules/@devcontainers/cli"];
+  if (!pinnedVersion || pinnedVersion !== rootVersion || !cliEntry || cliEntry.version !== pinnedVersion) return false;
 
   const entries = Object.entries(lock.packages).filter(([key]) => key !== "");
   if (entries.length === 0) return false;
@@ -59,6 +60,8 @@ function buildReport(input) {
   const expectedNode = manifest.runtimes.node.major;
   const expectedPython = manifest.runtimes.python.major_minor;
   const expectedCli = manifest.tooling.devcontainer_cli.version;
+  const expectedCliNode = manifest.tooling.devcontainer_cli.node_version;
+  const expectedCliNpm = manifest.tooling.devcontainer_cli.npm_version;
   const cliPackageVersion = cliPackageJson && cliPackageJson.dependencies &&
     cliPackageJson.dependencies["@devcontainers/cli"];
   const checks = [
@@ -74,6 +77,7 @@ function buildReport(input) {
     { id: "node_lockfile", pass: packageLock.lockfileVersion === 3 && Boolean(fileHashes["package-lock.json"]), detail: "Application npm lockfile v3 is present and its SHA-256 is recorded." },
     { id: "devcontainer_lockfile_hash", pass: Boolean(fileHashes[".devcontainer/devcontainer-lock.json"]), detail: "Dev Container Feature lockfile is included in source-bound evidence." },
     { id: "devcontainer_cli_version_pin", pass: cliPackageVersion === expectedCli, detail: "The CI Dev Container CLI package version matches the runtime manifest exactly." },
+    { id: "devcontainer_cli_node_npm_pin", pass: cliPackageJson.engines && cliPackageJson.engines.node === expectedCliNode && cliPackageJson.packageManager === "npm@" + expectedCliNpm, detail: "The CLI lock is generated and installed using the exact Node.js and npm versions in the runtime manifest." },
     { id: "devcontainer_cli_transitive_lock", pass: hasValidNpmPackageLock(cliPackageJson, cliPackageLock) && Boolean(fileHashes[".github/tooling/devcontainer-cli/package-lock.json"]), detail: "The CLI package and every transitive npm package are covered by lockfile v3 and registry SHA-512 integrity entries." },
     { id: "python_ci_runtime", pass: typeof pythonVersion === "string" && pythonVersion.startsWith(expectedPython + "."), detail: "GitHub Actions runner Python version matches the runtime manifest." },
     { id: "npm_dependency_tree", pass: npmListExitCode === 0, detail: "npm ls --depth=0 completed successfully." }
@@ -90,6 +94,8 @@ function buildReport(input) {
       remote_user: devcontainer.remoteUser,
       post_create_command: devcontainer.postCreateCommand,
       devcontainer_cli_version: cliPackageVersion,
+      devcontainer_cli_node_version: expectedCliNode,
+      devcontainer_cli_npm_version: expectedCliNpm,
       manifest_schema_version: manifest.schema_version
     },
     dependency_manifest_sha256: fileHashes,
