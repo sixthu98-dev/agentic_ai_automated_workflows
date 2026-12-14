@@ -84,3 +84,59 @@ implementation and production-readiness gates.
 - expired/unavailable source artifacts are not represented as successfully
   preserved;
 - no update/delete operation is exposed.
+
+
+## PostgreSQL staging implementation
+
+The first implementation target is the explicitly approved non-production
+staging environment:
+
+- GitHub Environment: `aras-evidence-staging`
+- Database: `aras_evidence`
+- Runtime secret reference: `ARAS_EVIDENCE_DATABASE_URL`
+- Tenant scope: `aras-evidence-ci`
+
+Implementation files:
+
+- Migration: `migrations/002_aras_evidence_store.sql`
+- Adapter: `src/aras_evidence/postgres.py`
+- Integration tests: `tests/integration/test_postgres_evidence_store.py`
+- Original artifact registrar: `scripts/register_preserved_evidence.py`
+
+The staging adapter stores original ZIP bytes in PostgreSQL `BYTEA` alongside
+metadata. Both evidence and verification-event tables use FORCE ROW LEVEL
+SECURITY. The runtime role receives SELECT and INSERT only on these tables;
+database triggers reject UPDATE and DELETE. Registration independently computes
+SHA-256, is idempotent for the source identity, and rejects a changed digest.
+Verification history is append-only and the current status is read from the
+latest verification event.
+
+The registrar accepts the preservation manifest and directory containing the
+four original ZIP files. Before registration it validates the whole-file SHA-256,
+byte size, ZIP integrity, and every declared ZIP-entry size and digest. After
+registration it reads the bytes back from PostgreSQL and compares both the byte
+sequence and SHA-256 before appending a VERIFIED event. It does not extract,
+recompress, rewrite, or normalize the original ZIP bytes.
+
+Example invocation (run only in an approved environment with the secret
+provisioned in the process environment):
+
+```bash
+export ARAS_EVIDENCE_DATABASE_URL='(load from approved secret manager)'
+export ARAS_EVIDENCE_TENANT_ID='aras-evidence-ci'
+python scripts/register_preserved_evidence.py \
+  --manifest /secure/path/aras-run-49375315968-preservation-manifest.json \
+  --artifact-dir /secure/path
+```
+
+The workflow's PostgreSQL integration job uses an ephemeral CI database and
+a generated test-only password. It validates the migration and tenant-scoped
+adapter behavior; it is not the durable staging destination. The staging
+secret reference must be provisioned in the GitHub Environment by an authorized
+administrator. No database credential is stored in source control.
+
+This PostgreSQL BYTEA implementation is a staging backend, not a production
+storage certification. Production encryption/KMS, backup/restore, independent
+attestation, operational retention controls, IPL/Gateway authorization, and
+separate production approval remain open gates. `production_approval` remains
+`NOT_GRANTED`.
