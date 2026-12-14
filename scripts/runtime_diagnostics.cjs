@@ -38,8 +38,6 @@ function hasValidNpmPackageLock(packageJson, lock) {
   const pinnedVersion = packageJson.dependencies && packageJson.dependencies["@devcontainers/cli"];
   const root = lock.packages[""];
   const rootVersion = root && root.dependencies && root.dependencies["@devcontainers/cli"];
-    lock.packages[""].dependencies &&
-    lock.packages[""].dependencies["@devcontainers/cli"];
   const cliEntry = lock.packages["node_modules/@devcontainers/cli"];
   if (!pinnedVersion || pinnedVersion !== rootVersion || !cliEntry || cliEntry.version !== pinnedVersion) return false;
 
