@@ -17,18 +17,7 @@ on:
       - "docs/acceptance/**"
       - "docs/operations/**"
   pull_request:
-    paths:
-      - "src/github_app_governance.py"
-      - "src/__init__.py"
-      - "scripts/**"
-      - "evidence/**"
-      - "tests/test_github_app_governance.py"
-      - "tests/test_github_app_release_evidence.py"
-      - "requirements-github-app.txt"
-      - ".github/workflows/github-app-governed-api.yml"
-      - "docs/architecture/github-app-authentication-governed-api-execution.md"
-      - "docs/acceptance/**"
-      - "docs/operations/**"
+    branches: [main]
 
 permissions:
   contents: read
