@@ -47,10 +47,8 @@ class PostgresEvidenceStore:
         async with await psycopg.AsyncConnection.connect(
             self._dsn, row_factory=dict_row
         ) as connection:
-            await connection.execute(
-                "SELECT set_config('app.current_tenant_id', %s, false)",
-                (self._tenant_id,),
-            )
+            # Tenant identity is bound by the database login principal through
+            # aras_evidence_current_tenant(); a caller-controlled GUC is not trusted.
             yield connection
 
     @staticmethod
