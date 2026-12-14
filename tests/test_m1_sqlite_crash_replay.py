@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -18,7 +17,6 @@ from aras_runtime.errors import IdempotencyConflict
 from aras_runtime.control_plane import SQLiteControlPlaneStore
 
 
-ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "scripts" / "m1_sqlite_crash_replay_worker.py"
 TENANT = "m1-reference-tenant"
 TOOL = "reference.effect"
@@ -28,7 +26,7 @@ EFFECT_KEY = "m1-reference-effect"
 def launch_at_boundary(tmp_path: Path, stage: str):
     db = tmp_path / "control-plane.sqlite"
     marker = tmp_path / f"{stage}.ready"
-    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)}
     process = subprocess.Popen(
         [sys.executable, str(WORKER), "--db", str(db), "--stage", stage, "--marker", str(marker)],
         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
