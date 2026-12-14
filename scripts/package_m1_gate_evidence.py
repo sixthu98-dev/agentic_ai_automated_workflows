@@ -76,7 +76,7 @@ def main()->int:
       "verdict":"UNVERIFIED","created_at_utc":datetime.now(timezone.utc).isoformat().replace("+00:00","Z")
     }
     write_integrity_fields(output,record)
-    manifest=[{"path":x["path"],"sha256":x["sha256"],"size_bytes":x["size_bytes"]} for x in artifacts]
+    manifest=sorted([{"path":x["path"],"sha256":x["sha256"],"size_bytes":x["size_bytes"]} for x in artifacts],key=lambda item:item["path"])
     (output/"SHA256SUMS.json").write_bytes(canonical_json_bytes(manifest)+b"\n")
     (output/"evidence_record.json").write_text(json.dumps(record,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     print(json.dumps({"gate_id":a.gate_id,"evidence_id":evidence_id,"trace_id":trace_id,"bundle":str(output),"verdict":"UNVERIFIED"}))
