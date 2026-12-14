@@ -60,9 +60,9 @@ function fixture(overrides = {}) {
     cliPackageLock,
     sourceSha: "b".repeat(40),
     runtimeUser: "node",
-    nodeVersion: "22.12.0",
-    npmVersion: "10.9.0",
-    pythonVersion: "3.12.8",
+    nodeVersion: "22.23.5",
+    npmVersion: "10.9.9",
+    pythonVersion: "3.12.16",
     npmListExitCode: 0,
     lifecycleStatus: true,
     fileHashes: {
@@ -79,7 +79,7 @@ function fixture(overrides = {}) {
 test("reports PASS when all runtime boundary checks have evidence", () => {
   const report = buildReport(fixture());
   assert.equal(report.status, "PASS");
-  assert.equal(report.checks.length, 16);
+  assert.equal(report.checks.length, 18);
   assert.deepEqual(report.errors, []);
 });
 
@@ -154,10 +154,22 @@ test("fails when the CLI package manager toolchain is not exactly pinned", () =>
   assert.ok(report.errors.includes("devcontainer_cli_node_npm_pin"));
 });
 
+test("fails when the effective Node.js patch version differs from the pinned toolchain", () => {
+  const report = buildReport(fixture({ nodeVersion: "22.23.4" }));
+  assert.equal(report.status, "FAIL");
+  assert.ok(report.errors.includes("node_runtime_exact"));
+});
+
+test("fails when the effective npm version differs from the pinned toolchain", () => {
+  const report = buildReport(fixture({ npmVersion: "10.9.8" }));
+  assert.equal(report.status, "FAIL");
+  assert.ok(report.errors.includes("npm_runtime_exact"));
+});
+
 test("renders one JUnit testcase per boundary check and records failures", () => {
   const report = buildReport(fixture({ sourceSha: "" }));
   const xml = renderJUnit(report);
-  assert.match(xml, /tests="16"/);
+  assert.match(xml, /tests="18"/);
   assert.match(xml, /failures="1"/);
   assert.match(xml, /name="source_commit_sha"/);
 });
