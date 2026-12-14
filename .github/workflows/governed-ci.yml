@@ -38,8 +38,10 @@ jobs:
           cache: npm
       - name: Install locked Python test dependencies
         run: python -m pip install --disable-pip-version-check --requirement requirements-ci.txt
+      - name: Prepare M1 contract test evidence directory
+        run: mkdir -p artifacts/test-evidence
       - name: Run M1 strict evidence contract tests
-        run: python -m pytest -q tests/test_m1_contract_schemas.py tests/test_milestone_evidence.py tests/test_m1_junit_contract.py tests/test_m1_integrity.py tests/test_m1_evidence_packager.py tests/test_m1_image_provenance.py tests/test_m1_plane3_attestation.py tests/test_m1_evidence_lock.py
+        run: python -m pytest -q --junitxml=artifacts/test-evidence/m1-contract-tests.xml tests/test_m1_contract_schemas.py tests/test_milestone_evidence.py tests/test_m1_junit_contract.py tests/test_m1_integrity.py tests/test_m1_evidence_packager.py tests/test_m1_image_provenance.py tests/test_m1_plane3_attestation.py tests/test_m1_evidence_lock.py
       - name: Install locked Node dependencies
         run: npm ci
       - name: Run governed verification gates
