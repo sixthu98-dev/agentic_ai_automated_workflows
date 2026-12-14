@@ -4,6 +4,9 @@ This directory contains architecture decisions and specifications for distribute
 
 ## Architecture baseline
 
+- [Multi-Enterprise Cloud Environment ADR — AWS, Azure and Self-hosted](multi-enterprise-cloud-environment-adr.md)
+- [Multi-Enterprise System-Wide Reference Architecture](multi-enterprise-system-wide-reference-architecture.md)
+- [Multi-Enterprise Cloud Platform Evolution Roadmap](../roadmap/multi-enterprise-cloud-platform-evolution-roadmap.md)
 - [Distributed Intelligence Architecture ADR — On-Device, Edge, Cloud and Hybrid Inference](on-device-edge-cloud-inference-governance.md)
 - [Physical AI and Edge AI — System Architecture Specification](physical-ai-edge-ai-architecture-specification.md)
 - [Diff Integrity and Execution-State Governance](diff-integrity-and-execution-state-governance.md)
