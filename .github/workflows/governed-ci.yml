@@ -139,6 +139,54 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+
+  aras-native-runtime-conformance:
+    name: aras-native-runtime-conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: aras_native_conformance
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: aras-native-ci-local-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aras_native_conformance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Prepare native conformance evidence directory
+        run: mkdir -p artifacts/aras-native-conformance
+      - name: Install locked CI test dependencies
+        run: python -m pip install --disable-pip-version-check --requirement requirements-ci.txt
+      - name: Install pinned native framework test dependencies
+        run: python -m pip install --disable-pip-version-check --requirement requirements-aras-native.txt
+      - name: Execute native framework conformance suites
+        env:
+          ARAS_POSTGRES_DSN: postgresql://postgres:aras-native-ci-local-only@127.0.0.1:5432/aras_native_conformance
+          PYTHONPATH: .
+        run: python scripts/run_aras_native_conformance.py
+      - name: Upload per-runtime JUnit and aggregate ARAS evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aras-native-runtime-conformance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/aras-native-conformance/
+          if-no-files-found: warn
+          retention-days: 14
+
   full-regression:
     name: full-regression
     runs-on: ubuntu-latest
