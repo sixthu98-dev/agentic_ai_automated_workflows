@@ -3,19 +3,6 @@ name: Dev Container Node.js 22 Validation
 on:
   pull_request:
     branches: [main]
-    paths:
-      - ".devcontainer/**"
-      - ".github/dependabot.yml"
-      - ".github/tooling/**"
-      - ".devcontainer/post-create.sh"
-      - ".github/workflows/devcontainer-validation.yml"
-      - "runtime-manifest.json"
-      - "scripts/runtime_diagnostics.cjs"
-      - "tests/runtime-diagnostics.test.cjs"
-      - "docs/development/**"
-      - "package.json"
-      - "package-lock.json"
-      - "requirements-ci.txt"
   workflow_dispatch:
 
 permissions:
