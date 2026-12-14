@@ -4,9 +4,10 @@
   "private": true,
   "description": "Pinned CI-only toolchain for Dev Container validation.",
   "engines": {
-    "node": ">=22 <23"
+    "node": "22.23.5"
   },
   "dependencies": {
     "@devcontainers/cli": "0.91.0"
-  }
+  },
+  "packageManager": "npm@10.9.9"
 }
