@@ -147,3 +147,49 @@ storage certification. Production encryption/KMS, backup/restore, independent
 attestation, operational retention controls, IPL/Gateway authorization, and
 separate production approval remain open gates. `production_approval` remains
 `NOT_GRANTED`.
+
+
+## One-time staging registration procedure
+
+The repository now provides an opt-in manual workflow-dispatch path. It downloads
+the four original ZIP archives directly from GitHub Actions run
+`49375315968` using a read-only Actions token, checks the pinned artifact IDs,
+names, sizes, GitHub SHA-256 metadata, and independently computed ZIP digests,
+then invokes the same read-back-verifying registrar. The GitHub token is not
+forwarded to the signed artifact-download host.
+
+Before dispatch, an authorized database administrator must:
+
+1. Create the `aras_evidence` database and apply
+   `migrations/002_aras_evidence_store.sql` using a migration-owner connection.
+2. Create a dedicated login role with `NOSUPERUSER NOBYPASSRLS`, and bind that
+   login to the approved tenant. For example (replace the role name and manage
+   the password through the approved secret manager):
+
+   ```sql
+   CREATE ROLE aras_evidence_runtime LOGIN
+     NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+   INSERT INTO aras_evidence_tenant_principals (db_role, tenant_id)
+     VALUES ('aras_evidence_runtime', 'aras-evidence-ci');
+   GRANT USAGE ON SCHEMA public TO aras_evidence_runtime;
+   GRANT EXECUTE ON FUNCTION aras_evidence_current_tenant() TO aras_evidence_runtime;
+   GRANT SELECT, INSERT ON aras_evidence_records,
+     aras_evidence_verification_events TO aras_evidence_runtime;
+   ```
+
+   Do not grant UPDATE, DELETE, or access to
+   `aras_evidence_tenant_principals`.
+3. Store the complete connection string in GitHub Environment
+   `aras-evidence-staging` as secret `ARAS_EVIDENCE_DATABASE_URL`. Require
+   SSL for the staging database connection.
+
+Then run **Actions → Governed Engineering Control Loop → Run workflow** on
+`feat/aras-evidence-store-contract-20261215` and explicitly set
+`register_preserved_evidence=true`. The registration job is skipped for normal
+pushes and for workflow dispatches where the input is false. It fails closed
+if the secret is missing, the database role is not correctly tenant-mapped,
+the original artifacts have expired, or any digest/read-back check fails.
+
+The CI integration tests use a disposable PostgreSQL database. They do not
+apply the migration to the staging database, do not create the staging secret,
+and do not count as durable artifact registration.
