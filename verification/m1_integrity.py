@@ -68,6 +68,12 @@ def record_integrity_payload(record: dict[str, Any]) -> dict[str, Any]:
 def verify_record_integrity(bundle: Path, record: dict[str, Any]) -> dict[str, str]:
     manifest = artifact_manifest(bundle, record)
     manifest_digest = sha256_bytes(canonical_json_bytes(manifest))
+    manifest_file = bundle / MANIFEST_NAME
+    if manifest_file.is_symlink() or not manifest_file.is_file():
+        raise ValueError("MANIFEST_FILE_MISSING_OR_UNSAFE")
+    declared_manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    if declared_manifest != manifest:
+        raise ValueError("MANIFEST_FILE_CONTENT_MISMATCH")
     declared = record["canonicalization"]
     if declared.get("algorithm") != "RFC8785-JCS":
         raise ValueError("UNSUPPORTED_CANONICALIZATION")
