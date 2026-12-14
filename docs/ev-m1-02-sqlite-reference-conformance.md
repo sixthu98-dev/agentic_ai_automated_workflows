@@ -8,7 +8,7 @@ This increment exercises the existing `SQLiteControlPlaneStore` as a **reference
 
 `scripts/m1_sqlite_crash_replay_worker.py` is a deliberately small subprocess worker using the repository's existing store. The pytest harness sends an actual process kill after the worker reaches one of these durable boundaries:
 
-1. After run creation, before the effect transaction.
+1. After the real `execute_effect` INSERT, while its SQLite transaction is still open and before commit.
 2. After `execute_effect` has committed its effect row.
 3. After an idempotent replay has returned the original receipt.
 
@@ -17,7 +17,7 @@ The fourth case checks that reuse of an effect key with different argument diges
 ## Required assertions
 
 - SQLite WAL recovery permits the process to restart against the same database file.
-- A crash before effect commit leaves zero effect rows; restart creates exactly one.
+- A SIGKILL after the effect INSERT but before transaction commit leaves zero effect rows after WAL recovery; restart creates exactly one.
 - A crash after effect commit leaves one effect row; restart returns the same receipt as a duplicate.
 - Repeated replay preserves the original receipt and effect count of one.
 - Conflicting arguments for the same effect key raise `IdempotencyConflict`.
