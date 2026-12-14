@@ -215,12 +215,12 @@
     {
       "if": {
         "properties": {
-          "verdict": {
-            "const": "VERIFIED"
+          "gate_id": {
+            "const": "EV-M1-01"
           }
         },
         "required": [
-          "verdict"
+          "gate_id"
         ]
       },
       "then": {
@@ -243,7 +243,93 @@
                 "const": 0
               }
             }
-          },
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "gate_id": {
+            "const": "EV-M1-02"
+          }
+        },
+        "required": [
+          "gate_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "suite": {
+            "properties": {
+              "expected_tests": {
+                "const": 4
+              },
+              "executed_tests": {
+                "const": 4
+              },
+              "failures": {
+                "const": 0
+              },
+              "errors": {
+                "const": 0
+              },
+              "skipped": {
+                "const": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "gate_id": {
+            "const": "EV-M1-03"
+          }
+        },
+        "required": [
+          "gate_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "suite": {
+            "properties": {
+              "expected_tests": {
+                "const": 4
+              },
+              "executed_tests": {
+                "const": 4
+              },
+              "failures": {
+                "const": 0
+              },
+              "errors": {
+                "const": 0
+              },
+              "skipped": {
+                "const": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "VERIFIED"
+          }
+        },
+        "required": [
+          "verdict"
+        ]
+      },
+      "then": {
+        "properties": {
           "attestation": {
             "properties": {
               "status": {
