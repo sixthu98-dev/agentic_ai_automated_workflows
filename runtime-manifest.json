@@ -10,7 +10,7 @@
       "major": 22,
       "package_manager": "npm",
       "lockfile": "package-lock.json",
-      "install_command": "npm ci"
+      "install_command": "npm ci --no-audit --no-fund"
     },
     "python": {
       "major_minor": "3.12",
@@ -24,6 +24,6 @@
     },
     "container_user": "node",
     "remote_user": "node",
-    "post_create_command": "npm ci"
+    "post_create_command": "bash .devcontainer/post-create.sh"
   }
 }
