@@ -38,24 +38,36 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Node.js CI runtime
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23.5"
+          check-latest: false
+
       - name: Set up Python CI runtime
         id: setup-python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.12.16"
 
-      - name: Resolve and install the pinned Dev Container CLI toolchain
+      - name: Install Dev Container CLI from the committed integrity lock
         shell: bash
         run: |
           set -euo pipefail
           CLI_VERSION="$(node -p "require('./runtime-manifest.json').tooling.devcontainer_cli.version")"
+          NODE_VERSION="$(node -p "require('./runtime-manifest.json').tooling.devcontainer_cli.node_version")"
+          NPM_VERSION="$(node -p "require('./runtime-manifest.json').tooling.devcontainer_cli.npm_version")"
+          test "$(node --version)" = "v$NODE_VERSION"
+          test "$(npm --version)" = "$NPM_VERSION"
           TOOLCHAIN_DIR=".github/tooling/devcontainer-cli"
-          npm install --package-lock-only --ignore-scripts --prefix "$TOOLCHAIN_DIR" --no-audit --no-fund
+          test -s "$TOOLCHAIN_DIR/package-lock.json"
           mkdir -p "$RUNNER_TEMP/devcontainer-cli"
           cp "$TOOLCHAIN_DIR/package.json" "$TOOLCHAIN_DIR/package-lock.json" "$RUNNER_TEMP/devcontainer-cli/"
           npm ci --ignore-scripts --prefix "$RUNNER_TEMP/devcontainer-cli" --no-audit --no-fund
           CLI_BIN="$RUNNER_TEMP/devcontainer-cli/node_modules/.bin/devcontainer"
           test "$("$CLI_BIN" --version)" = "$CLI_VERSION"
+          npm ls --prefix "$RUNNER_TEMP/devcontainer-cli" --all --json > devcontainer-cli-npm-tree.json
+          npm ls --prefix "$RUNNER_TEMP/devcontainer-cli" --all
           echo "$RUNNER_TEMP/devcontainer-cli/node_modules/.bin" >> "$GITHUB_PATH"
           "$CLI_BIN" --version
 
@@ -75,7 +87,12 @@ jobs:
           assert.equal(m.schema_version, '1.1');
           assert.equal(m.runtimes.node.major, 22);
           assert.equal(m.runtimes.python.major_minor, '3.12');
+          assert.equal(m.runtimes.python.version, '3.12.16');
           assert.match(m.tooling.devcontainer_cli.version, /^\d+\.\d+\.\d+$/);
+          assert.equal(cliPackage.engines.node, m.tooling.devcontainer_cli.node_version);
+          assert.equal(cliPackage.packageManager, 'npm@' + m.tooling.devcontainer_cli.npm_version);
+          assert.equal(cliLock.packages[''].engines.node, m.tooling.devcontainer_cli.node_version);
+          assert.equal(cliLock.packages['node_modules/@devcontainers/cli'].version, m.tooling.devcontainer_cli.version);
           assert.equal(cliPackage.dependencies['@devcontainers/cli'], m.tooling.devcontainer_cli.version);
           assert.equal(cliLock.lockfileVersion, 3);
           assert.equal(cliLock.packages[''].dependencies['@devcontainers/cli'], m.tooling.devcontainer_cli.version);
@@ -207,6 +224,7 @@ jobs:
             runtime-evidence/
             .github/tooling/devcontainer-cli/package.json
             .github/tooling/devcontainer-cli/package-lock.json
+            devcontainer-cli-npm-tree.json
             port-3000-response.txt
             docker-ps.txt
           if-no-files-found: warn
