@@ -33,6 +33,9 @@ def main() -> int:
                 if record["trace_id"] in seen_trace or record["evidence_id"] in seen_evidence:
                     raise ValueError("SHARED_GATE_BINDING")
                 seen_trace.add(record["trace_id"]); seen_evidence.add(record["evidence_id"])
+                provenance=json.loads((folder/"image-provenance.json").read_text(encoding="utf-8"))
+                if provenance.get("schema_version")!="aras-image-provenance.v1" or provenance.get("image_digest")!=record.get("image_digest") or "@"+record.get("image_digest","") not in provenance.get("image_ref",""):
+                    raise ValueError("ACTUAL_IMAGE_PROVENANCE_MISMATCH")
                 integrity=verify_record_integrity(folder,record)
                 checks.append({"gate_id":gate,"status":"PASS","integrity":integrity})
             except (OSError,ValueError,TypeError,KeyError,json.JSONDecodeError) as exc:
