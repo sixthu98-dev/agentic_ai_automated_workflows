@@ -6,6 +6,9 @@ This module verifies detached signatures; it never creates or self-asserts trust
 from __future__ import annotations
 import argparse, base64, json, sys
 from pathlib import Path
+import sys
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from verification.m1_integrity import canonical_json_bytes, verify_record_integrity
 
