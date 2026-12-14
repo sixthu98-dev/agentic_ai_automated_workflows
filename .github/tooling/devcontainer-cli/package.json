@@ -1,0 +1,12 @@
+{
+  "name": "devcontainer-cli-ci-toolchain",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned CI-only toolchain for Dev Container validation.",
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "dependencies": {
+    "@devcontainers/cli": "0.91.0"
+  }
+}
