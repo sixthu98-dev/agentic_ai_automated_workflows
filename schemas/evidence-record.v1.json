@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aras.example/schemas/evidence-record.v1.json",
+  "title": "ARAS EvidenceRecord v1",
+  "description": "Strict per-gate evidence record. canonical_sha256 is calculated over the RFC 8785 JCS projection with canonicalization.canonical_sha256 omitted; the detached attestation binds that digest and the manifest digest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "evidence_id",
+    "trace_id",
+    "gate_id",
+    "repository",
+    "head_sha",
+    "image_digest",
+    "suite",
+    "artifacts",
+    "canonicalization",
+    "attestation",
+    "evidence_lock",
+    "verdict",
+    "created_at_utc"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "evidence-record.v1"
+    },
+    "evidence_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!placeholder$|changeme$|todo$).+$"
+    },
+    "trace_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!placeholder$|changeme$|todo$).+$"
+    },
+    "gate_id": {
+      "type": "string",
+      "enum": [
+        "EV-M1-01",
+        "EV-M1-02",
+        "EV-M1-03"
+      ]
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "image_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "suite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "expected_tests",
+        "executed_tests",
+        "failures",
+        "errors",
+        "skipped"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\\\.[0-9]+\\\\.[0-9]+$"
+        },
+        "expected_tests": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "executed_tests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "size_bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\\\.\\\\.(?:/|$)).+$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "canonicalization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "canonical_sha256",
+        "manifest_sha256"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "RFC8785-JCS"
+        },
+        "canonical_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plane",
+        "status",
+        "attestor_id"
+      ],
+      "properties": {
+        "plane": {
+          "const": "plane-3"
+        },
+        "status": {
+          "enum": [
+            "ATTESTED",
+            "REJECTED",
+            "NOT_ATTESTED"
+          ]
+        },
+        "attestor_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "evidence_lock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "locked_at_utc"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "LOCKED",
+            "INCOMPLETE",
+            "NOT_LOCKED"
+          ]
+        },
+        "locked_at_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "verdict": {
+      "enum": [
+        "VERIFIED",
+        "UNVERIFIED"
+      ]
+    },
+    "created_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "VERIFIED"
+          }
+        },
+        "required": [
+          "verdict"
+        ]
+      },
+      "then": {
+        "properties": {
+          "suite": {
+            "properties": {
+              "expected_tests": {
+                "const": 5
+              },
+              "executed_tests": {
+                "const": 5
+              },
+              "failures": {
+                "const": 0
+              },
+              "errors": {
+                "const": 0
+              },
+              "skipped": {
+                "const": 0
+              }
+            }
+          },
+          "attestation": {
+            "properties": {
+              "status": {
+                "const": "ATTESTED"
+              },
+              "attestor_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "evidence_lock": {
+            "properties": {
+              "status": {
+                "const": "LOCKED"
+              },
+              "locked_at_utc": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
