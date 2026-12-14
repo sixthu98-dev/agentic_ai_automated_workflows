@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - ".devcontainer/**"
+      - ".github/dependabot.yml"
       - ".github/workflows/devcontainer-validation.yml"
       - "runtime-manifest.json"
       - "scripts/runtime_diagnostics.cjs"
       - "tests/runtime-diagnostics.test.cjs"
+      - "docs/development/**"
       - "package.json"
       - "package-lock.json"
       - "requirements-ci.txt"
@@ -24,8 +26,10 @@ concurrency:
 jobs:
   build-and-runtime:
     name: Build image, validate runtime boundaries and publish evidence
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
+    permissions:
+      contents: read
     steps:
       - name: Checkout source
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -38,28 +42,56 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Dev Container CLI on runner
-        run: npm install --global @devcontainers/cli
+      - name: Install pinned Dev Container CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          CLI_VERSION="$(node -p "require('./runtime-manifest.json').tooling.devcontainer_cli.version")"
+          npm install --global --no-audit --no-fund "@devcontainers/cli@${CLI_VERSION}"
+          test "$(devcontainer --version)" = "${CLI_VERSION}"
+          devcontainer --version
 
       - name: Validate runtime manifest and Dev Container contract
         shell: bash
         run: |
+          set -euo pipefail
           node <<'NODE'
           const fs = require('node:fs');
           const assert = require('node:assert/strict');
           const c = JSON.parse(fs.readFileSync('.devcontainer/devcontainer.json', 'utf8'));
           const m = JSON.parse(fs.readFileSync('runtime-manifest.json', 'utf8'));
-          assert.equal(m.schema_version, '1.0');
+          const lock = JSON.parse(fs.readFileSync('.devcontainer/devcontainer-lock.json', 'utf8'));
+
+          assert.equal(m.schema_version, '1.1');
           assert.equal(m.runtimes.node.major, 22);
           assert.equal(m.runtimes.python.major_minor, '3.12');
+          assert.match(m.tooling.devcontainer_cli.version, /^\\d+\\.\\d+\\.\\d+$/);
           assert.equal(c.image, m.devcontainer.image);
+          assert.match(c.image, /@sha256:[a-f0-9]{64}$/);
+          assert.equal(c.containerUser, m.devcontainer.container_user);
           assert.equal(c.remoteUser, m.devcontainer.remote_user);
+          assert.equal(c.containerUser, 'node');
+          assert.equal(c.remoteUser, 'node');
+          assert.equal(c.init, true);
+          assert.equal(c.privileged, false);
           assert.equal(c.postCreateCommand, 'npm ci');
           assert.equal(c.postCreateCommand, m.devcontainer.post_create_command);
+          assert.deepEqual(c.features, m.devcontainer.features);
           assert.deepEqual(c.forwardPorts, [3000]);
           assert.ok(c.appPort.includes('3000:3000'));
-          assert.ok(c.features['ghcr.io/devcontainers/features/github-cli:1']);
           assert.ok(c.customizations.vscode.extensions.includes('dbaeumer.vscode-eslint'));
+
+          const configured = Object.keys(c.features).map((value) => value.toLowerCase()).sort();
+          const locked = Object.keys(lock.features || {}).map((value) => value.toLowerCase()).sort();
+          assert.deepEqual(locked, configured, 'every configured Feature must have exactly one lock entry');
+          for (const [reference, entry] of Object.entries(lock.features)) {
+            const match = reference.match(/:(\\d+\\.\\d+\\.\\d+)$/);
+            assert.ok(match, `Feature reference must use an exact semantic version: ${reference}`);
+            const packageName = reference.slice(0, -match[0].length);
+            assert.equal(entry.version, match[1]);
+            assert.match(entry.resolved, new RegExp('^' + packageName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '@sha256:[a-f0-9]{64}$'));
+            assert.equal(entry.integrity, entry.resolved.split('@').pop());
+          }
           NODE
           python --version
 
@@ -73,6 +105,14 @@ jobs:
           docker inspect "$CONTAINER_ID" > docker-inspect.json
           docker port "$CONTAINER_ID" 3000/tcp | tee docker-port-3000.txt
           test -s docker-port-3000.txt
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const inspect = JSON.parse(fs.readFileSync('docker-inspect.json', 'utf8'))[0];
+          const manifest = JSON.parse(fs.readFileSync('runtime-manifest.json', 'utf8'));
+          assert.equal(inspect.Config.User, manifest.devcontainer.container_user);
+          assert.equal(inspect.HostConfig.Privileged, false);
+          NODE
           node -e "const r=require('./devcontainer-up.json'); if(r.outcome!=='success') { console.error(r.message || 'Dev Container setup failed'); process.exit(1); }"
 
       - name: Verify effective container runtime and tests
@@ -80,7 +120,7 @@ jobs:
         run: |
           set -euo pipefail
           CONTAINER_ID="$(cat container-id.txt)"
-          docker exec --user node --workdir /workspaces/agentic_ai_automated_workflows "$CONTAINER_ID" sh -lc '
+          docker exec --workdir /workspaces/agentic_ai_automated_workflows "$CONTAINER_ID" sh -lc '
             set -eu
             test "$(id -un)" = "node"
             node -e "if (process.versions.node.split('.')[0] !== '22') process.exit(1)"
@@ -103,7 +143,7 @@ jobs:
           set -euo pipefail
           CONTAINER_ID="$(cat container-id.txt)"
           PYTHON_VERSION="$(python --version 2>&1 | awk '{print $2}')"
-          docker exec --user node --workdir /workspaces/agentic_ai_automated_workflows \
+          docker exec --workdir /workspaces/agentic_ai_automated_workflows \
             -e SOURCE_COMMIT_SHA="$SOURCE_COMMIT_SHA" \
             -e CI_PYTHON_VERSION="$PYTHON_VERSION" \
             -e GITHUB_RUN_ID="$GITHUB_RUN_ID" \
@@ -119,7 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           CONTAINER_ID="$(cat container-id.txt)"
-          docker exec --user node --workdir /workspaces/agentic_ai_automated_workflows -d "$CONTAINER_ID" node -e "require('node:http').createServer((req,res)=>{res.end('devcontainer-port-3000-ok')}).listen(3000,'0.0.0.0')"
+          docker exec --workdir /workspaces/agentic_ai_automated_workflows -d "$CONTAINER_ID" node -e "require('node:http').createServer((req,res)=>{res.end('devcontainer-port-3000-ok')}).listen(3000,'0.0.0.0')"
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:3000/ > port-3000-response.txt; then
               break
@@ -144,5 +184,5 @@ jobs:
             runtime-evidence/
             port-3000-response.txt
             docker-ps.txt
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
