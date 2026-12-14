@@ -91,21 +91,37 @@ def test_tenant_scoping_and_database_immutable_triggers(store):
     with pytest.raises(Exception):
         asyncio.run(store.read_content("another-tenant", record.evidence_id))
 
+    other_tenant_evidence_id = str(uuid.uuid4())
+    other_content = b"other tenant private evidence"
+    with psycopg.connect(os.environ["ARAS_EVIDENCE_ADMIN_DATABASE_URL"]) as admin:
+        admin.execute(
+            """INSERT INTO aras_evidence_records (
+                evidence_id, tenant_id, source_system, source_artifact_id,
+                source_run_id, source_revision, content_type, byte_size,
+                storage_uri, sha256, status, content, collected_at, metadata
+            ) VALUES (%s, 'another-tenant', 'test-fixture', %s, 'run-fixture',
+                %s, 'application/octet-stream', %s, %s, %s, 'PENDING',
+                %s, now(), '{}'::jsonb)""",
+            (
+                other_tenant_evidence_id, other_tenant_evidence_id, "c" * 40,
+                len(other_content), f"postgresql://fixture/{other_tenant_evidence_id}",
+                hashlib.sha256(other_content).hexdigest(), other_content,
+            ),
+        )
+
     with psycopg.connect(os.environ["ARAS_EVIDENCE_DATABASE_URL"]) as connection:
+        # Attempting to override a custom GUC cannot change the login-principal
+        # tenant binding enforced by the SECURITY DEFINER policy function.
         connection.execute(
             "SELECT set_config('app.current_tenant_id', %s, false)",
             ("another-tenant",),
         )
         invisible = connection.execute(
             "SELECT count(*) FROM aras_evidence_records WHERE evidence_id=%s",
-            (record.evidence_id,),
+            (other_tenant_evidence_id,),
         ).fetchone()
         assert invisible == (0,)
 
-        connection.execute(
-            "SELECT set_config('app.current_tenant_id', %s, false)",
-            (store._tenant_id,),
-        )
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute(
                 "UPDATE aras_evidence_records SET content = %s WHERE evidence_id = %s",
