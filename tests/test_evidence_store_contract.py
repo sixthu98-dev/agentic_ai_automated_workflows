@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from aras_evidence.contracts import (
+from src.aras_evidence.contracts import (
     EvidenceRegistration,
     EvidenceStatus,
     EvidenceVerificationEvent,
