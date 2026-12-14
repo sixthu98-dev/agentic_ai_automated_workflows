@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aras.example/schemas/m1-junit-binding.v1.json",
+  "title": "ARAS M1 JUnit Binding v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "junit_path",
+    "property_location",
+    "properties",
+    "expected_tests",
+    "counts"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "m1-junit-binding.v1"
+    },
+    "junit_path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\\\.\\\\.(?:/|$)).+\\\\.xml$"
+    },
+    "property_location": {
+      "enum": [
+        "testsuite",
+        "testsuites"
+      ]
+    },
+    "properties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trace_id",
+        "gate_id",
+        "evidence_id",
+        "head_sha",
+        "image_digest"
+      ],
+      "properties": {
+        "trace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gate_id": {
+          "enum": [
+            "EV-M1-01",
+            "EV-M1-02",
+            "EV-M1-03"
+          ]
+        },
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "image_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "expected_tests": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tests",
+        "failures",
+        "errors",
+        "skipped"
+      ],
+      "properties": {
+        "tests": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "failures": {
+          "const": 0
+        },
+        "errors": {
+          "const": 0
+        },
+        "skipped": {
+          "const": 0
+        }
+      }
+    }
+  }
+}
