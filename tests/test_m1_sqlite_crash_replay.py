@@ -65,9 +65,9 @@ def effect_count(db: Path) -> int:
         store.close()
 
 
-def test_sigkill_before_effect_commit_restarts_and_executes_once(tmp_path):
-    db, boundary = launch_at_boundary(tmp_path, "before_effect")
-    assert boundary["run_duplicate"] is False
+def test_sigkill_inside_effect_transaction_rolls_back_then_replays_once(tmp_path):
+    db, boundary = launch_at_boundary(tmp_path, "during_effect_transaction")
+    assert boundary["boundary"] == "effect_inserted_before_transaction_commit"
     assert effect_count(db) == 0
 
     resumed = resume(db)
