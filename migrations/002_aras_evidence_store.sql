@@ -38,6 +38,28 @@ CREATE TABLE IF NOT EXISTS aras_evidence_verification_events (
     trace_id TEXT
 );
 
+-- Bind each database login principal to exactly one tenant. The runtime role
+-- cannot modify this mapping or choose its tenant by setting a session GUC.
+CREATE TABLE IF NOT EXISTS aras_evidence_tenant_principals (
+    db_role NAME PRIMARY KEY,
+    tenant_id TEXT NOT NULL
+);
+
+CREATE OR REPLACE FUNCTION aras_evidence_current_tenant()
+RETURNS TEXT
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+    SELECT tenant_id
+    FROM public.aras_evidence_tenant_principals
+    WHERE db_role = session_user
+$;
+
+REVOKE ALL ON TABLE aras_evidence_tenant_principals FROM PUBLIC;
+REVOKE ALL ON FUNCTION aras_evidence_current_tenant() FROM PUBLIC;
+
 CREATE INDEX IF NOT EXISTS idx_aras_evidence_tenant
     ON aras_evidence_records (tenant_id, registered_at);
 CREATE INDEX IF NOT EXISTS idx_aras_evidence_events
@@ -50,13 +72,13 @@ ALTER TABLE aras_evidence_verification_events FORCE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS aras_evidence_tenant_policy ON aras_evidence_records;
 CREATE POLICY aras_evidence_tenant_policy ON aras_evidence_records
-    USING (tenant_id = current_setting('app.current_tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
+    USING (tenant_id = public.aras_evidence_current_tenant())
+    WITH CHECK (tenant_id = public.aras_evidence_current_tenant());
 
 DROP POLICY IF EXISTS aras_evidence_events_tenant_policy ON aras_evidence_verification_events;
 CREATE POLICY aras_evidence_events_tenant_policy ON aras_evidence_verification_events
-    USING (tenant_id = current_setting('app.current_tenant_id', true))
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true));
+    USING (tenant_id = public.aras_evidence_current_tenant())
+    WITH CHECK (tenant_id = public.aras_evidence_current_tenant());
 
 CREATE OR REPLACE FUNCTION aras_reject_evidence_mutation()
 RETURNS trigger LANGUAGE plpgsql AS $$
