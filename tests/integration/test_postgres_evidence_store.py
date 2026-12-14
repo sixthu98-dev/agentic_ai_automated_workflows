@@ -96,7 +96,7 @@ def test_tenant_scoping_and_database_immutable_triggers(store):
             "SELECT set_config('app.current_tenant_id', %s, false)",
             (store._tenant_id,),
         )
-        with pytest.raises(psycopg.errors.RaiseException):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute(
                 "UPDATE aras_evidence_records SET content = %s WHERE evidence_id = %s",
                 (b"mutated", record.evidence_id),
