@@ -1,0 +1,86 @@
+# ARAS Provider-Neutral EvidenceStore Contract
+
+**Status:** Initial contract baseline  
+**Scope:** P1 immutable evidence registration; P0 Release Manifest remains a separate, versioned artifact.  
+**Compatibility:** No native runtime adapter or SDK interface changes.
+
+## Boundary
+
+EvidenceStore is an independent **Evidence Lifecycle** boundary. It is not a
+runtime adapter, an IPL component, a knowledge base, or a database abstraction.
+
+- IPL retains system-wide intelligence and governance authority.
+- Stateful Orchestrator coordinates execution and invokes governed services.
+- EvidenceStore owns evidence registration, original-byte retrieval, provenance,
+  and append-only verification history.
+- A persistence backend stores metadata and/or bytes, but the database remains
+  only the Persistence Substrate.
+- Native LangGraph, OpenAI Agents SDK, and Google ADK adapters remain unchanged.
+
+## Contract surface
+
+Python contract: `src/aras_evidence/contracts.py`
+
+- `EvidenceRegistration`: tenant and source provenance, original bytes,
+  content type, collection time, optional reported digest, retention, trace ID.
+- `EvidenceRecord`: immutable identity and provenance, storage URI, byte size,
+  independently computed SHA-256, reported digest, and current status.
+- `EvidenceVerificationEvent`: append-only verification result. Re-verification
+  creates a new event; it never rewrites the original record or earlier event.
+- `EvidenceStore`: asynchronous register, tenant-scoped get/read, append
+  verification, and verification-history retrieval.
+
+## Required semantics
+
+1. **Original bytes:** preserve the exact byte sequence supplied by the collector.
+2. **Independent integrity:** compute SHA-256 from the retrieved bytes; never
+   treat provider-reported metadata as independent verification.
+3. **Idempotency:** registration identity is
+   `(tenant_id, source_system, source_artifact_id)`. Same identity and same
+   digest returns the existing record; same identity with a different digest
+   is a conflict and must not overwrite bytes.
+4. **Tenant isolation:** every record lookup, content read, and verification
+   history query is tenant-scoped. Cross-tenant access fails closed.
+5. **Append-only history:** verification outcomes are events. A later check
+   appends a new event and does not mutate the original evidence.
+6. **Status vocabulary:** `PENDING`, `VERIFIED`, `MISMATCH`, `REJECTED`.
+   `VERIFIED` is valid only when independently computed and reported digests
+   match. Mismatch must be quarantined from acceptance.
+7. **Retention:** expiry metadata is explicit. Expiry policy must not silently
+   rewrite evidence; archival/deletion policy is a separately governed action.
+8. **No mutation API:** the provider-neutral interface deliberately exposes no
+   update or delete method.
+
+## Registration lifecycle
+
+`COLLECTED → REGISTERED(PENDING) → VERIFIED | MISMATCH | REJECTED`
+
+Re-verification appends a new verification event. Current status is derived from
+the authoritative verification history under implementation-defined concurrency
+control. Original bytes and provenance remain stable.
+
+## P0 Release Manifest separation
+
+The P0 manifest binds repository, tested source SHA, integration SHA, PR, run
+and attempt, job results, Python and SDK pins, artifact inventory, JUnit/report
+paths, and `production_approval: NOT_GRANTED`. It is versioned and append-only.
+It references EvidenceStore records; it does not replace them.
+
+## Initial implementation exclusions
+
+This contract does not select S3, PostgreSQL, SQLite, object storage, or any
+other vendor. It does not implement production encryption, KMS, RLS, signed
+attestations, retention workers, or IPL/Gateway authorization. Those remain
+implementation and production-readiness gates.
+
+## Acceptance tests required for implementations
+
+- exact-byte round trip and independent SHA-256 verification;
+- duplicate registration with matching digest is idempotent;
+- duplicate source identity with changed bytes is rejected without overwrite;
+- cross-tenant get/read/history access fails closed;
+- verification history is append-only;
+- malformed digests and invalid status transitions are rejected;
+- expired/unavailable source artifacts are not represented as successfully
+  preserved;
+- no update/delete operation is exposed.
