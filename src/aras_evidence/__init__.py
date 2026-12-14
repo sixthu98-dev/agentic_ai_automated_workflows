@@ -1,5 +1,7 @@
 """Provider-neutral ARAS Evidence Lifecycle contracts."""
 
+from .postgres import PostgresEvidenceStore, EvidenceConflictError, EvidenceNotFoundError
+
 from .contracts import (
     EvidenceRecord,
     EvidenceRegistration,
@@ -9,6 +11,9 @@ from .contracts import (
 )
 
 __all__ = [
+    "PostgresEvidenceStore",
+    "EvidenceConflictError",
+    "EvidenceNotFoundError",
     "EvidenceRecord",
     "EvidenceRegistration",
     "EvidenceStatus",
