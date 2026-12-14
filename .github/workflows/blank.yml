@@ -1,36 +1,88 @@
-# This is a basic workflow to help you get started with Actions
-
 name: CI
 
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
-  push:
-    branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  # This workflow contains a single job called "build"
   build:
-    # The type of runner that the job will run on
-    runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
 
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23.5"
+          check-latest: false
+
+      - name: Install locked Node dependencies
+        run: npm ci
+
+      - name: Run Node client and runtime tests
+        run: npm run test:ci
+
+      - name: Compile Python source and tests
+        run: python -m compileall -q src integrations orchestration ipl scripts tests
+
+      - name: Initialize build evidence
+        run: mkdir -p artifacts/build
+
+      - name: Validate Docker Compose configuration
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          set -euo pipefail
+          docker compose config --quiet
+          printf 'PASS\n' > artifacts/build/compose-config-validation.txt
+
+      - name: Build runtime images
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose build --pull 2>&1 | tee artifacts/build/docker-compose-build.log
+
+      - name: Execute runtime smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/compose_smoke_test.sh 2>&1 | tee artifacts/build/compose-smoke-test.log
+
+      - name: Record source-bound build metadata
+        if: always()
+        env:
+          SOURCE_COMMIT_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          mkdir -p artifacts/build
+          printf 'repository=%s\ncommit_sha=%s\nrun_id=%s\nrun_attempt=%s\n' \
+            "$GITHUB_REPOSITORY" "$SOURCE_COMMIT_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            > artifacts/build/build-metadata.txt
+
+      - name: Upload build verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/build/
+          if-no-files-found: warn
+          retention-days: 14
