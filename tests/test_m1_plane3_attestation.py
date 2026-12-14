@@ -23,6 +23,10 @@ def test_plane3_attestor_signs_and_verifier_accepts_detached_signature(tmp_path)
         junit.write_text(f'<testsuite name="m1" tests="{n}" failures="0" errors="0" skipped="0">{cases}</testsuite>')
         run=_run(['scripts/package_m1_gate_evidence.py','--gate-id',gate,'--junit',junit,'--image-provenance',provenance_path,'--output-root',evidence,'--head-sha',HEAD])
         assert run.returncode==0,run.stderr
+    validate=_run(['scripts/validate_m1_evidence.py','--evidence-root',evidence,'--head-sha',HEAD,'--output',tmp_path/'validation.json'])
+    assert validate.returncode==0,validate.stdout+validate.stderr
+    validation=json.loads((tmp_path/'validation.json').read_text())
+    assert validation['status']=='PASS' and validation['verdict']=='UNVERIFIED'
     private=Ed25519PrivateKey.generate()
     raw_private=private.private_bytes(serialization.Encoding.Raw,serialization.PrivateFormat.Raw,serialization.NoEncryption())
     raw_public=private.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)
