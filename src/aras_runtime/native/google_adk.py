@@ -21,11 +21,7 @@ class GoogleADKExecution:
 
 
 class GoogleADKDriver:
-    """Bind a native ADK LlmAgent/FunctionTool to the governed tool bridge.
-
-    SQLite DatabaseSessionService is used only for portable CI/recovery tests.
-    Production deployments must supply an enterprise-owned BaseSessionService.
-    """
+    """Bind a native ADK LlmAgent/FunctionTool to the governed tool bridge."""
 
     runtime_name = "google_adk"
 
@@ -66,9 +62,7 @@ class GoogleADKDriver:
             if not confirmation or not confirmation.confirmed:
                 return {"decision": "DENY", "executed": False, "reason": "HUMAN_APPROVAL_REQUIRED"}
             result = await self.bridge.invoke(
-                tenant_id=tenant,
-                run_id=run_id,
-                arguments={"action": action},
+                tenant_id=tenant, run_id=run_id, arguments={"action": action}
             )
             return {
                 "decision": result.decision.value,
@@ -199,11 +193,12 @@ class GoogleADKDriver:
         return execution
 
     async def close(self, execution: GoogleADKExecution) -> None:
-        close = getattr(execution.runner, "close", None)
-        if callable(close):
-            value = close()
-            if hasattr(value, "__await__"):
-                await value
+        for resource in (execution.runner, execution.session_service):
+            close = getattr(resource, "close", None) or getattr(resource, "aclose", None)
+            if callable(close):
+                value = close()
+                if hasattr(value, "__await__"):
+                    await value
 
 
 class ScriptedADKModel:
@@ -218,10 +213,10 @@ class ScriptedADKModel:
         from google.adk.models._capabilities import LlmCapabilities
 
         class _Model(BaseLlm):
-            model: str = model
-            tool_name: str = tool_name
-            tool_arguments: dict[str, Any] = tool_arguments
-            calls_remaining: int = calls_remaining
+            model: str
+            tool_name: str
+            tool_arguments: dict[str, Any]
+            calls_remaining: int
             _emitted: int = PrivateAttr(default=0)
 
             @property
@@ -236,7 +231,9 @@ class ScriptedADKModel:
                     response = types.Content(
                         role="model",
                         parts=[types.Part(function_call=types.FunctionCall(
-                            name=self.tool_name, args=dict(self.tool_arguments)
+                            id=f"aras_call_{self._emitted}",
+                            name=self.tool_name,
+                            args=dict(self.tool_arguments),
                         ))],
                     )
                 else:
