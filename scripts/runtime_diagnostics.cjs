@@ -33,12 +33,34 @@ function hasValidFeatureLock(devcontainer, devcontainerLock) {
   });
 }
 
+function hasValidNpmPackageLock(packageJson, lock) {
+  if (!packageJson || !lock || lock.lockfileVersion !== 3 || !lock.packages) return false;
+  const pinnedVersion = packageJson.dependencies && packageJson.dependencies["@devcontainers/cli"];
+  const rootVersion = lock.packages[""] &&
+    lock.packages[""].dependencies &&
+    lock.packages[""].dependencies["@devcontainers/cli"];
+  if (!pinnedVersion || pinnedVersion !== rootVersion) return false;
+
+  const entries = Object.entries(lock.packages).filter(([key]) => key !== "");
+  if (entries.length === 0) return false;
+  return entries.every(([, entry]) => {
+    if (entry.link === true) return false;
+    return typeof entry.resolved === "string" &&
+      entry.resolved.startsWith("https://registry.npmjs.org/") &&
+      typeof entry.integrity === "string" &&
+      /^sha512-[A-Za-z0-9+/]+={0,2}$/.test(entry.integrity);
+  });
+}
+
 function buildReport(input) {
-  const { manifest, devcontainer, devcontainerLock, packageLock, sourceSha, runtimeUser,
-    nodeVersion, npmVersion, pythonVersion, npmListExitCode, nodeModulesPresent,
-    fileHashes = {}, runId = null, runAttempt = null } = input;
+  const { manifest, devcontainer, devcontainerLock, packageLock, cliPackageJson,
+    cliPackageLock, sourceSha, runtimeUser, nodeVersion, npmVersion, pythonVersion,
+    npmListExitCode, lifecycleStatus, fileHashes = {}, runId = null, runAttempt = null } = input;
   const expectedNode = manifest.runtimes.node.major;
   const expectedPython = manifest.runtimes.python.major_minor;
+  const expectedCli = manifest.tooling.devcontainer_cli.version;
+  const cliPackageVersion = cliPackageJson && cliPackageJson.dependencies &&
+    cliPackageJson.dependencies["@devcontainers/cli"];
   const checks = [
     { id: "source_commit_sha", pass: /^[0-9a-f]{40}$/i.test(sourceSha || ""), detail: "Source commit SHA is a full 40-character hexadecimal value." },
     { id: "node_runtime", pass: Number(String(nodeVersion).split(".")[0]) === expectedNode, detail: "Effective Node.js major version matches runtime-manifest.json." },
@@ -47,15 +69,17 @@ function buildReport(input) {
     { id: "devcontainer_image", pass: devcontainer.image === manifest.devcontainer.image, detail: "Dev Container image reference matches the runtime manifest." },
     { id: "devcontainer_image_digest", pass: /@sha256:[0-9a-f]{64}$/.test(devcontainer.image), detail: "Dev Container base image is pinned by an immutable OCI SHA-256 digest." },
     { id: "devcontainer_feature_lock", pass: hasValidFeatureLock(devcontainer, devcontainerLock) && Boolean(fileHashes[".devcontainer/devcontainer-lock.json"]), detail: "Every configured Dev Container Feature has a matching version, resolved digest, and integrity entry in the lockfile." },
-    { id: "lifecycle_install", pass: devcontainer.postCreateCommand === "npm ci" && devcontainer.postCreateCommand === manifest.devcontainer.post_create_command && manifest.runtimes.node.install_command === "npm ci", detail: "Lifecycle dependency installation is lockfile-driven via npm ci." },
-    { id: "node_lockfile", pass: packageLock.lockfileVersion === 3 && Boolean(fileHashes["package-lock.json"]), detail: "npm lockfile v3 is present and its SHA-256 is recorded." },
+    { id: "lifecycle_install", pass: devcontainer.postCreateCommand === "bash .devcontainer/post-create.sh" && devcontainer.postCreateCommand === manifest.devcontainer.post_create_command && manifest.runtimes.node.install_command === "npm ci --no-audit --no-fund", detail: "postCreateCommand invokes the repository lifecycle script, which performs lockfile-driven npm ci." },
+    { id: "post_create_lifecycle", pass: lifecycleStatus === true, detail: "The post-create lifecycle wrote its success marker after npm ci completed." },
+    { id: "node_lockfile", pass: packageLock.lockfileVersion === 3 && Boolean(fileHashes["package-lock.json"]), detail: "Application npm lockfile v3 is present and its SHA-256 is recorded." },
     { id: "devcontainer_lockfile_hash", pass: Boolean(fileHashes[".devcontainer/devcontainer-lock.json"]), detail: "Dev Container Feature lockfile is included in source-bound evidence." },
+    { id: "devcontainer_cli_version_pin", pass: cliPackageVersion === expectedCli, detail: "The CI Dev Container CLI package version matches the runtime manifest exactly." },
+    { id: "devcontainer_cli_transitive_lock", pass: hasValidNpmPackageLock(cliPackageJson, cliPackageLock) && Boolean(fileHashes[".github/tooling/devcontainer-cli/package-lock.json"]), detail: "The CLI package and every transitive npm package are covered by lockfile v3 and registry SHA-512 integrity entries." },
     { id: "python_ci_runtime", pass: typeof pythonVersion === "string" && pythonVersion.startsWith(expectedPython + "."), detail: "GitHub Actions runner Python version matches the runtime manifest." },
-    { id: "node_modules_present", pass: nodeModulesPresent === true, detail: "Dependency installation produced node_modules." },
     { id: "npm_dependency_tree", pass: npmListExitCode === 0, detail: "npm ls --depth=0 completed successfully." }
   ];
   return {
-    schema_version: "runtime-diagnostic/v2",
+    schema_version: "runtime-diagnostic/v3",
     status: checks.every((check) => check.pass) ? "PASS" : "FAIL",
     source_commit_sha: sourceSha || null,
     workflow: { run_id: runId, run_attempt: runAttempt },
@@ -65,6 +89,7 @@ function buildReport(input) {
       container_user: devcontainer.containerUser,
       remote_user: devcontainer.remoteUser,
       post_create_command: devcontainer.postCreateCommand,
+      devcontainer_cli_version: cliPackageVersion,
       manifest_schema_version: manifest.schema_version
     },
     dependency_manifest_sha256: fileHashes,
@@ -105,28 +130,35 @@ function main() {
   const devcontainer = readJson(path.join(root, ".devcontainer/devcontainer.json"));
   const devcontainerLock = readJson(path.join(root, ".devcontainer/devcontainer-lock.json"));
   const packageLock = readJson(path.join(root, "package-lock.json"));
+  const cliPackageJson = readJson(path.join(root, ".github/tooling/devcontainer-cli/package.json"));
+  const cliPackageLock = readJson(path.join(root, ".github/tooling/devcontainer-cli/package-lock.json"));
   const trackedFiles = [
     "runtime-manifest.json",
     ".devcontainer/devcontainer.json",
     ".devcontainer/devcontainer-lock.json",
+    ".devcontainer/post-create.sh",
     "package.json",
     "package-lock.json",
-    "requirements-ci.txt"
+    "requirements-ci.txt",
+    ".github/tooling/devcontainer-cli/package.json",
+    ".github/tooling/devcontainer-cli/package-lock.json"
   ];
   const fileHashes = {};
   for (const relative of trackedFiles) fileHashes[relative] = sha256File(path.join(root, relative));
 
   const npmVersionResult = spawnSync("npm", ["--version"], { cwd: root, encoding: "utf8" });
   const npmListResult = spawnSync("npm", ["ls", "--depth=0"], { cwd: root, encoding: "utf8" });
+  const lifecycleStatus = fs.existsSync("/tmp/devcontainer-post-create.status") &&
+    fs.readFileSync("/tmp/devcontainer-post-create.status", "utf8").trim() === "PASS";
   const report = buildReport({
-    manifest, devcontainer, devcontainerLock, packageLock,
+    manifest, devcontainer, devcontainerLock, packageLock, cliPackageJson, cliPackageLock,
     sourceSha: process.env.SOURCE_COMMIT_SHA || process.env.GITHUB_SHA || "",
     runtimeUser: os.userInfo().username,
     nodeVersion: process.versions.node,
     npmVersion: (npmVersionResult.stdout || "").trim(),
     pythonVersion: process.env.CI_PYTHON_VERSION || "",
     npmListExitCode: npmListResult.status,
-    nodeModulesPresent: fs.existsSync(path.join(root, "node_modules")),
+    lifecycleStatus,
     fileHashes,
     runId: process.env.GITHUB_RUN_ID || null,
     runAttempt: process.env.GITHUB_RUN_ATTEMPT || null
@@ -162,4 +194,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { buildReport, renderJUnit, sha256File, hasValidFeatureLock };
+module.exports = { buildReport, renderJUnit, sha256File, hasValidFeatureLock, hasValidNpmPackageLock };
