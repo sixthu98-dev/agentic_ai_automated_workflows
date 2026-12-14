@@ -51,11 +51,7 @@ LANGUAGE SQL
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
-    SELECT tenant_id
-    FROM public.aras_evidence_tenant_principals
-    WHERE db_role = session_user
-$;
+AS 'SELECT tenant_id FROM public.aras_evidence_tenant_principals WHERE db_role = session_user';
 
 REVOKE ALL ON TABLE aras_evidence_tenant_principals FROM PUBLIC;
 REVOKE ALL ON FUNCTION aras_evidence_current_tenant() FROM PUBLIC;
