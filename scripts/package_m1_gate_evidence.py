@@ -61,11 +61,14 @@ def main()->int:
     junit=output/"junit.xml"
     ET.ElementTree(root).write(junit,encoding="utf-8",xml_declaration=True)
     junit_bytes=junit.read_bytes()
+    decision={"gate_id":a.gate_id,"status":"STRUCTURAL_PASS","verdict":"UNVERIFIED","production_approval":"NOT_GRANTED"}
+    decision_bytes=(json.dumps(decision,indent=2,sort_keys=True)+"\\n").encode("utf-8")
+    (output/"gate-decision.json").write_bytes(decision_bytes)
     record={
       "schema_version":"evidence-record.v1","evidence_id":evidence_id,"trace_id":trace_id,"gate_id":a.gate_id,
       "repository":a.repository,"head_sha":a.head_sha,"image_digest":a.image_digest,
       "suite":{"name":root.get("name","m1_fault_injection_suite"),"version":"1.0.0","expected_tests":expected,"executed_tests":len(cases),"failures":0,"errors":0,"skipped":0},
-      "artifacts":[{"path":"junit.xml","sha256":hashlib.sha256(junit_bytes).hexdigest(),"size_bytes":len(junit_bytes)}],
+      "artifacts":[{"path":"junit.xml","sha256":hashlib.sha256(junit_bytes).hexdigest(),"size_bytes":len(junit_bytes)},{"path":"gate-decision.json","sha256":hashlib.sha256(decision_bytes).hexdigest(),"size_bytes":len(decision_bytes)}],
       "canonicalization":{"algorithm":"RFC8785-JCS","canonical_sha256":"0"*64,"manifest_sha256":"0"*64},
       "attestation":{"plane":"plane-3","status":"NOT_ATTESTED","attestor_id":None},
       "evidence_lock":{"status":"NOT_LOCKED","locked_at_utc":None},
