@@ -1,11 +1,11 @@
-"""PostgreSQL staging implementation of the provider-neutral EvidenceStore."""
+"""Asynchronous PostgreSQL staging implementation of EvidenceStore."""
 from __future__ import annotations
 
 import hashlib
 import json
 import uuid
-from datetime import datetime, timezone
-from typing import Sequence
+from contextlib import asynccontextmanager
+from typing import AsyncIterator, Sequence
 
 import psycopg
 from psycopg.rows import dict_row
@@ -30,7 +30,8 @@ class PostgresEvidenceStore:
     """Tenant-scoped PostgreSQL BYTEA store for non-production staging.
 
     The connection role must be non-superuser, NO BYPASSRLS, and scoped to the
-    configured tenant. No update/delete methods are exposed.
+    configured tenant. No update/delete methods are exposed. Methods are truly
+    asynchronous and use psycopg AsyncConnection.
     """
 
     def __init__(self, dsn: str, tenant_id: str):
@@ -41,13 +42,16 @@ class PostgresEvidenceStore:
         self._dsn = dsn
         self._tenant_id = tenant_id
 
-    def _connect(self):
-        connection = psycopg.connect(self._dsn, row_factory=dict_row)
-        connection.execute(
-            "SELECT set_config('app.current_tenant_id', %s, false)",
-            (self._tenant_id,),
-        )
-        return connection
+    @asynccontextmanager
+    async def _connect(self) -> AsyncIterator[psycopg.AsyncConnection]:
+        async with await psycopg.AsyncConnection.connect(
+            self._dsn, row_factory=dict_row
+        ) as connection:
+            await connection.execute(
+                "SELECT set_config('app.current_tenant_id', %s, false)",
+                (self._tenant_id,),
+            )
+            yield connection
 
     @staticmethod
     def _record(row: dict, status: EvidenceStatus | None = None) -> EvidenceRecord:
@@ -77,9 +81,9 @@ class PostgresEvidenceStore:
         computed = hashlib.sha256(registration.content).hexdigest()
         evidence_id = uuid.uuid4()
         storage_uri = f"postgresql://{self._tenant_id}/aras-evidence/{evidence_id}"
-        with self._connect() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
+        async with self._connect() as connection:
+            async with connection.cursor() as cursor:
+                await cursor.execute(
                     """INSERT INTO aras_evidence_records (
                         evidence_id, tenant_id, source_system, source_artifact_id,
                         source_run_id, source_revision, content_type, byte_size,
@@ -97,23 +101,23 @@ class PostgresEvidenceStore:
                         registration.trace_id, json.dumps(dict(registration.metadata)),
                     ),
                 )
-                cursor.execute(
+                await cursor.execute(
                     """SELECT * FROM aras_evidence_records
                        WHERE tenant_id=%s AND source_system=%s AND source_artifact_id=%s""",
                     (self._tenant_id, registration.source_system, registration.source_artifact_id),
                 )
-                row = cursor.fetchone()
+                row = await cursor.fetchone()
                 if row is None:
                     raise RuntimeError("evidence insert could not be resolved")
                 if row["sha256"].strip() != computed:
                     raise EvidenceConflictError("source artifact identity already exists with different bytes")
-                cursor.execute(
+                await cursor.execute(
                     """SELECT status FROM aras_evidence_verification_events
                        WHERE tenant_id=%s AND evidence_id=%s
                        ORDER BY verified_at DESC, verification_id DESC LIMIT 1""",
                     (self._tenant_id, str(row["evidence_id"])),
                 )
-                latest = cursor.fetchone()
+                latest = await cursor.fetchone()
                 return self._record(
                     row, EvidenceStatus(latest["status"]) if latest else None
                 )
@@ -121,34 +125,34 @@ class PostgresEvidenceStore:
     async def get(self, tenant_id: str, evidence_id: str) -> EvidenceRecord | None:
         if tenant_id != self._tenant_id:
             return None
-        with self._connect() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
+        async with self._connect() as connection:
+            async with connection.cursor() as cursor:
+                await cursor.execute(
                     "SELECT * FROM aras_evidence_records WHERE tenant_id=%s AND evidence_id=%s",
                     (tenant_id, evidence_id),
                 )
-                row = cursor.fetchone()
+                row = await cursor.fetchone()
                 if row is None:
                     return None
-                cursor.execute(
+                await cursor.execute(
                     """SELECT status FROM aras_evidence_verification_events
                        WHERE tenant_id=%s AND evidence_id=%s
                        ORDER BY verified_at DESC, verification_id DESC LIMIT 1""",
                     (tenant_id, evidence_id),
                 )
-                latest = cursor.fetchone()
+                latest = await cursor.fetchone()
                 return self._record(row, EvidenceStatus(latest["status"]) if latest else None)
 
     async def read_content(self, tenant_id: str, evidence_id: str) -> bytes:
         if tenant_id != self._tenant_id:
             raise EvidenceNotFoundError("evidence not found")
-        with self._connect() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
+        async with self._connect() as connection:
+            async with connection.cursor() as cursor:
+                await cursor.execute(
                     "SELECT content FROM aras_evidence_records WHERE tenant_id=%s AND evidence_id=%s",
                     (tenant_id, evidence_id),
                 )
-                row = cursor.fetchone()
+                row = await cursor.fetchone()
                 if row is None:
                     raise EvidenceNotFoundError("evidence not found")
                 return bytes(row["content"])
@@ -158,14 +162,14 @@ class PostgresEvidenceStore:
     ) -> EvidenceVerificationEvent:
         if event.tenant_id != self._tenant_id:
             raise PermissionError("verification tenant does not match configured tenant")
-        with self._connect() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
+        async with self._connect() as connection:
+            async with connection.cursor() as cursor:
+                await cursor.execute(
                     """SELECT sha256, reported_sha256 FROM aras_evidence_records
                        WHERE tenant_id=%s AND evidence_id=%s""",
                     (event.tenant_id, event.evidence_id),
                 )
-                record = cursor.fetchone()
+                record = await cursor.fetchone()
                 if record is None:
                     raise EvidenceNotFoundError("evidence not found")
                 if (
@@ -177,7 +181,7 @@ class PostgresEvidenceStore:
                     record["reported_sha256"].strip() if record["reported_sha256"] else None
                 ):
                     raise ValueError("verification reported digest differs from registration provenance")
-                cursor.execute(
+                await cursor.execute(
                     """INSERT INTO aras_evidence_verification_events (
                         verification_id,evidence_id,tenant_id,status,verifier,
                         verified_at,computed_sha256,reported_sha256,reason,trace_id
@@ -196,14 +200,15 @@ class PostgresEvidenceStore:
     ) -> Sequence[EvidenceVerificationEvent]:
         if tenant_id != self._tenant_id:
             return []
-        with self._connect() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
+        async with self._connect() as connection:
+            async with connection.cursor() as cursor:
+                await cursor.execute(
                     """SELECT * FROM aras_evidence_verification_events
                        WHERE tenant_id=%s AND evidence_id=%s
                        ORDER BY verified_at, verification_id""",
                     (tenant_id, evidence_id),
                 )
+                rows = await cursor.fetchall()
                 return [
                     EvidenceVerificationEvent(
                         verification_id=str(row["verification_id"]),
@@ -217,5 +222,5 @@ class PostgresEvidenceStore:
                         reason=row["reason"],
                         trace_id=row["trace_id"],
                     )
-                    for row in cursor.fetchall()
+                    for row in rows
                 ]
