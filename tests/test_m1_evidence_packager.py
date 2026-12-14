@@ -1,0 +1,30 @@
+import json, subprocess, sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+SCRIPT=Path(__file__).resolve().parents[1]/"scripts/package_m1_gate_evidence.py"
+HEAD="0123456789abcdef0123456789abcdef01234567"
+IMAGE="sha256:"+"a"*64
+
+def _junit(path,n):
+    cases="".join(f'<testcase classname="suite" name="case{i}"/>' for i in range(n))
+    path.write_text(f'<testsuite name="gate" tests="{n}" failures="0" errors="0" skipped="0">{cases}</testsuite>')
+
+def test_packages_gate_with_unique_bindings_and_unverified_verdict(tmp_path):
+    source=tmp_path/"source.xml"; _junit(source,5)
+    out=tmp_path/"out"
+    run=subprocess.run([sys.executable,str(SCRIPT),"--gate-id","EV-M1-01","--junit",str(source),"--output-root",str(out),"--head-sha",HEAD,"--image-digest",IMAGE],capture_output=True,text=True)
+    assert run.returncode==0,run.stderr
+    bundle=out/"EV-M1-01"; record=json.loads((bundle/"evidence_record.json").read_text())
+    root=ET.parse(bundle/"junit.xml").getroot()
+    props={x.get("name"):x.get("value") for x in root.findall("./properties/property")}
+    assert set(props)=={"trace_id","gate_id","evidence_id","head_sha","image_digest"}
+    assert props["trace_id"]==record["trace_id"] and props["evidence_id"]==record["evidence_id"]
+    assert record["verdict"]=="UNVERIFIED"
+    assert record["attestation"]["status"]=="NOT_ATTESTED"
+    assert (bundle/"SHA256SUMS.json").is_file()
+
+def test_rejects_wrong_expected_count(tmp_path):
+    source=tmp_path/"source.xml"; _junit(source,4)
+    run=subprocess.run([sys.executable,str(SCRIPT),"--gate-id","EV-M1-01","--junit",str(source),"--output-root",str(tmp_path/"out"),"--head-sha",HEAD,"--image-digest",IMAGE],capture_output=True,text=True)
+    assert run.returncode!=0
