@@ -105,7 +105,11 @@ jobs:
 
           psql --no-psqlrc --set=ON_ERROR_STOP=1 \
             --host=127.0.0.1 --username=postgres --dbname=claim_check_test \
-            --command="GRANT USAGE ON SCHEMA public TO claim_check_ci; GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE claim_check_artifacts TO claim_check_ci;"
+            --file=migrations/002_aras_evidence_store.sql
+
+          psql --no-psqlrc --set=ON_ERROR_STOP=1 \
+            --host=127.0.0.1 --username=postgres --dbname=claim_check_test \
+            --command="GRANT USAGE ON SCHEMA public TO claim_check_ci; GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE claim_check_artifacts TO claim_check_ci; GRANT SELECT, INSERT ON TABLE aras_evidence_records, aras_evidence_verification_events TO claim_check_ci;"
 
           echo "::add-mask::$APP_PASSWORD"
           echo "DATABASE_URL=postgresql://claim_check_ci:$APP_PASSWORD@127.0.0.1:5432/claim_check_test" >> "$GITHUB_ENV"
@@ -129,6 +133,7 @@ jobs:
 
           pytest -v -m integration \
             tests/integration/test_claim_check_rls.py \
+            tests/integration/test_postgres_evidence_store.py \
             --junitxml=artifacts/postgresql-rls/pytest.xml
       - name: Upload PostgreSQL RLS verification evidence
         if: always()
