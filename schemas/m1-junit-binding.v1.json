@@ -19,7 +19,7 @@
     "junit_path": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^(?!/)(?!.*(?:^|/)\\\\.\\\\.(?:/|$)).+\\\\.xml$"
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+\\.xml$"
     },
     "property_location": {
       "enum": [
