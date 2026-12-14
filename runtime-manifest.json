@@ -2,7 +2,9 @@
   "schema_version": "1.1",
   "tooling": {
     "devcontainer_cli": {
-      "version": "0.91.0"
+      "version": "0.91.0",
+      "node_version": "22.23.5",
+      "npm_version": "10.9.9"
     }
   },
   "runtimes": {
@@ -14,7 +16,8 @@
     },
     "python": {
       "major_minor": "3.12",
-      "scope": "github-actions-runner"
+      "scope": "github-actions-runner",
+      "version": "3.12.16"
     }
   },
   "devcontainer": {
