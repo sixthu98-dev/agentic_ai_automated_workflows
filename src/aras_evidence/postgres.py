@@ -107,7 +107,16 @@ class PostgresEvidenceStore:
                     raise RuntimeError("evidence insert could not be resolved")
                 if row["sha256"].strip() != computed:
                     raise EvidenceConflictError("source artifact identity already exists with different bytes")
-                return self._record(row)
+                cursor.execute(
+                    """SELECT status FROM aras_evidence_verification_events
+                       WHERE tenant_id=%s AND evidence_id=%s
+                       ORDER BY verified_at DESC, verification_id DESC LIMIT 1""",
+                    (self._tenant_id, str(row["evidence_id"])),
+                )
+                latest = cursor.fetchone()
+                return self._record(
+                    row, EvidenceStatus(latest["status"]) if latest else None
+                )
 
     async def get(self, tenant_id: str, evidence_id: str) -> EvidenceRecord | None:
         if tenant_id != self._tenant_id:
@@ -159,8 +168,11 @@ class PostgresEvidenceStore:
                 record = cursor.fetchone()
                 if record is None:
                     raise EvidenceNotFoundError("evidence not found")
-                if event.computed_sha256 != record["sha256"].strip():
-                    raise ValueError("verification digest does not match registered content digest")
+                if (
+                    event.status is EvidenceStatus.VERIFIED
+                    and event.computed_sha256 != record["sha256"].strip()
+                ):
+                    raise ValueError("VERIFIED digest does not match registered content digest")
                 if event.reported_sha256 != (
                     record["reported_sha256"].strip() if record["reported_sha256"] else None
                 ):
