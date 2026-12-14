@@ -94,7 +94,6 @@ jobs:
             const digest = entry.resolved.slice(resolvedPrefix.length);
             assert.match(digest, /^[a-f0-9]{64}$/);
             assert.equal(entry.integrity, 'sha256:' + digest);
-            assert.equal(entry.integrity, entry.resolved.split('@').pop());
           }
           NODE
           python --version
