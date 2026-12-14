@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from dataclasses import asdict
 from datetime import datetime, timezone
 from typing import Sequence
 
@@ -71,17 +70,6 @@ class PostgresEvidenceStore:
             trace_id=row["trace_id"],
             metadata=row["metadata"] or {},
         )
-
-    @staticmethod
-    def _latest_status(cursor, evidence_id: str, fallback: EvidenceStatus) -> EvidenceStatus:
-        cursor.execute(
-            """SELECT status FROM aras_evidence_verification_events
-               WHERE tenant_id = %s AND evidence_id = %s
-               ORDER BY verified_at DESC, verification_id DESC LIMIT 1""",
-            (cursor.connection.info.get_parameters().get("user", ""), evidence_id),
-        )
-        row = cursor.fetchone()
-        return EvidenceStatus(row["status"]) if row else fallback
 
     async def register(self, registration: EvidenceRegistration) -> EvidenceRecord:
         if registration.tenant_id != self._tenant_id:
