@@ -85,6 +85,10 @@ Use an isolation-tier model. The enterprise owner and data classification determ
 
 T1 is not a default for sensitive or regulated data. RLS is defense in depth; it does not replace identity isolation, service authorization, database role separation or independent negative testing.
 
+## 3.4 Phase 0 approval dependency
+
+The Phase 0 companion records are [Enterprise Requirements Inventory](phase-0-enterprise-requirements-inventory.md), [Data Classification and Handling Standard](phase-0-data-classification-standard.md), and [Tenant Isolation Decision Matrix](phase-0-tenant-isolation-decision-matrix.md). They are prepared for review but are not approved for a named enterprise. Provider-specific infrastructure decisions remain blocked until enterprise identity, workload scope, data classification, residency, isolation tier, identity/network controls, SLO/RTO/RPO and accountable owners are confirmed.
+
 ## 4. Alternatives considered
 
 ### Option A — AWS-specific platform
