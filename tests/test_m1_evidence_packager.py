@@ -2,7 +2,7 @@ import json, subprocess, sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-SCRIPT=Path(__file__).resolve().parents[1]/"scripts/package_m1_gate_evidence.py"
+ROOT=Path(__file__).resolve().parents[1]\nimport sys\nsys.path.insert(0,str(ROOT))\nfrom verification.m1_integrity import verify_record_integrity\nSCRIPT=ROOT/"scripts/package_m1_gate_evidence.py"
 HEAD="0123456789abcdef0123456789abcdef01234567"
 IMAGE="sha256:"+"a"*64
 
@@ -22,7 +22,7 @@ def test_packages_gate_with_unique_bindings_and_unverified_verdict(tmp_path):
     assert props["trace_id"]==record["trace_id"] and props["evidence_id"]==record["evidence_id"]
     assert record["verdict"]=="UNVERIFIED"
     assert record["attestation"]["status"]=="NOT_ATTESTED"
-    assert (bundle/"SHA256SUMS.json").is_file()
+    assert (bundle/"SHA256SUMS.json").is_file()\n    assert verify_record_integrity(bundle,record)["canonical_sha256"] == record["canonicalization"]["canonical_sha256"]
 
 def test_rejects_wrong_expected_count(tmp_path):
     source=tmp_path/"source.xml"; _junit(source,4)
