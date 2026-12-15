@@ -1,0 +1,147 @@
+"""Create a fail-closed manifest binding CI reports, artifacts, logs, run and commit."""
+from __future__ import annotations
+import hashlib, json, os, sys, urllib.error, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET, zipfile
+from datetime import datetime, timezone
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+
+API="https://api.github.com"
+EXPECTED_JOBS={"governed-verification-pipeline","postgresql-force-rls-integration","aras-native-runtime-conformance","full-regression"}
+PREFIXES=("governed-ci-evidence-","ev-m1-02-sqlite-reference-junit-","postgresql-force-rls-evidence-","aras-native-runtime-conformance-","full-regression-evidence-","m1-contract-test-evidence-")
+
+class ManifestError(RuntimeError): pass
+
+class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirected=super().redirect_request(req,fp,code,msg,headers,newurl)
+        if redirected and urllib.parse.urlparse(req.full_url).netloc != urllib.parse.urlparse(newurl).netloc:
+            redirected.remove_header("Authorization")
+            redirected.remove_header("authorization")
+        return redirected
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+def parse_junit(data: bytes, archive_path: str) -> dict[str, Any]:
+    root=ET.fromstring(data)
+    suites=[root] if root.tag=="testsuite" else list(root.iter("testsuite"))
+    if not suites: raise ManifestError(f"JUnit has no testsuite: {archive_path}")
+    counts={k:0 for k in ("tests","failures","errors","skipped")}
+    for suite in suites:
+        for key in counts:
+            try: counts[key]+=int(suite.attrib.get(key,"0"))
+            except (TypeError,ValueError) as exc: raise ManifestError(f"Invalid JUnit {key}: {archive_path}") from exc
+    return {"path":archive_path,"sha256":digest(data),**counts}
+
+def request_bytes(url: str, token: str) -> bytes:
+    req=urllib.request.Request(url,headers={"Accept":"application/vnd.github+json","Authorization":f"Bearer {token}","X-GitHub-Api-Version":"2022-11-28","User-Agent":"governed-ci-evidence-manifest"})
+    try:
+        with urllib.request.build_opener(SafeRedirectHandler()).open(req,timeout=90) as response: return response.read()
+    except (urllib.error.URLError,TimeoutError) as exc: raise ManifestError(f"GitHub request failed: {url}: {exc}") from exc
+
+def api_json(url: str, token: str) -> dict[str,Any]:
+    try: value=json.loads(request_bytes(url,token))
+    except json.JSONDecodeError as exc: raise ManifestError(f"Invalid GitHub API JSON: {url}") from exc
+    if not isinstance(value,dict): raise ManifestError(f"Unexpected GitHub API response: {url}")
+    return value
+
+def inspect_zip(data: bytes, name: str):
+    junit=[]; report=None; traceability=None
+    try:
+        with zipfile.ZipFile(BytesIO(data)) as archive:
+            for path in sorted(archive.namelist()):
+                if path.endswith("/") or path.startswith("__MACOSX/"): continue
+                raw=archive.read(path); base=Path(path).name
+                if base.lower().endswith(".xml"): junit.append(parse_junit(raw,path))
+                elif base=="verification-report.json":
+                    report=json.loads(raw.decode("utf-8")); report["_sha256"]=digest(raw)
+                elif base=="traceability-validation.json": traceability=json.loads(raw.decode("utf-8"))
+    except (zipfile.BadZipFile,OSError,UnicodeDecodeError,json.JSONDecodeError) as exc:
+        raise ManifestError(f"Cannot inspect artifact {name}: {exc}") from exc
+    return junit,report,traceability
+
+def build_manifest():
+    token=os.environ.get("GITHUB_TOKEN"); repo=os.environ.get("GITHUB_REPOSITORY")
+    run_id=os.environ.get("GITHUB_RUN_ID"); attempt=os.environ.get("GITHUB_RUN_ATTEMPT"); sha=os.environ.get("GITHUB_SHA")
+    if not all((token,repo,run_id,attempt,sha)): raise ManifestError("Missing required GitHub runner identity environment")
+    rid=int(run_id); att=int(attempt); root=f"{API}/repos/{repo}"
+    run=api_json(f"{root}/actions/runs/{rid}",token)
+    if str(run.get("id"))!=run_id or run.get("head_sha")!=sha: raise ManifestError("Run ID or commit SHA does not match runner context")
+    if int(run.get("run_attempt",att))!=att: raise ManifestError("Run attempt mismatch")
+    jobs_data=api_json(f"{root}/actions/runs/{rid}/jobs?per_page=100",token)
+    jobs=[]; seen=set()
+    for job in jobs_data.get("jobs",[]):
+        name=job.get("name")
+        if name not in EXPECTED_JOBS: continue
+        seen.add(name)
+        jobs.append({"job_id":job.get("id"),"name":name,"status":job.get("status"),"conclusion":job.get("conclusion"),
+          "started_at":job.get("started_at"),"completed_at":job.get("completed_at"),
+          "log_url":job.get("html_url") or f"https://github.com/{repo}/actions/runs/{rid}/job/{job.get('id')}",
+          "steps":[{"name":s.get("name"),"number":s.get("number"),"status":s.get("status"),"conclusion":s.get("conclusion")} for s in job.get("steps",[])]})
+    errors=[]; missing_jobs=sorted(EXPECTED_JOBS-seen)
+    if missing_jobs: errors.append("Missing required jobs: "+", ".join(missing_jobs))
+    artifacts_data=api_json(f"{root}/actions/runs/{rid}/artifacts?per_page=100",token)
+    required={f"{p}{rid}-{att}" for p in PREFIXES}; seen_artifacts=set()
+    artifacts=[]; report_binding=None; traceability_status=None
+    for item in artifacts_data.get("artifacts",[]):
+        name=item.get("name","")
+        if not any(name.startswith(p) for p in PREFIXES): continue
+        seen_artifacts.add(name)
+        run_ref=item.get("workflow_run") or {}
+        if run_ref.get("id")!=rid or run_ref.get("head_sha")!=sha:
+            errors.append(f"Artifact run/commit mismatch: {name}"); continue
+        if item.get("expired"): errors.append(f"Artifact expired: {name}"); continue
+        url=item.get("archive_download_url")
+        if not url: errors.append(f"Artifact download URL missing: {name}"); continue
+        archive=request_bytes(url,token); actual="sha256:"+digest(archive); declared=item.get("digest")
+        if not declared or actual!=declared: errors.append(f"Artifact digest mismatch: {name}"); continue
+        junit,report,trace=inspect_zip(archive,name)
+        artifacts.append({"artifact_id":item.get("id"),"name":name,"digest":declared,"downloaded_digest":actual,
+          "digest_verified":True,"size_in_bytes_api":item.get("size_in_bytes"),"downloaded_size_bytes":len(archive),
+          "created_at":item.get("created_at"),"expires_at":item.get("expires_at"),"junit_files":junit})
+        if report is not None:
+            report_binding={"path":"verification-report.json","sha256":report.pop("_sha256"),"status":report.get("status"),
+              "artifact_id":item.get("id"),"artifact_name":name,"artifact_digest":declared,
+              "gate_results_sha256":report.get("gate_results_sha256"),"junit_summary":report.get("junit",{})}
+        if trace is not None: traceability_status=trace.get("status")
+    missing=sorted(required-seen_artifacts)
+    if missing: errors.append("Missing required artifacts: "+", ".join(missing))
+    if report_binding is None: errors.append("verification-report.json missing from governed CI artifact")
+    elif report_binding.get("status")!="PASS": errors.append("verification-report status is not PASS")
+    if traceability_status!="PASS": errors.append("traceability validation is not PASS")
+    for job in jobs:
+        if job["status"]!="completed" or job["conclusion"]!="success": errors.append(f"Job did not succeed: {job['name']} ({job['conclusion']})")
+    logs_url=f"{root}/actions/runs/{rid}/logs"; logs=request_bytes(logs_url,token)
+    log_binding={"api_url":logs_url,"run_url":run.get("html_url"),"archive_sha256":digest(logs),"archive_size_bytes":len(logs),"digest_algorithm":"SHA-256"}
+    status="PASS" if not errors and run.get("conclusion")=="success" else "FAIL"
+    return {"schema_version":"1.0","manifest_type":"governed-ci-verification-evidence","status":status,
+      "generated_at_utc":datetime.now(timezone.utc).isoformat(),
+      "source":{"repository":repo,"workflow":run.get("name"),"workflow_path":run.get("path"),
+        "workflow_ref":os.environ.get("GITHUB_WORKFLOW_REF"),"workflow_sha":os.environ.get("GITHUB_WORKFLOW_SHA"),
+        "event":run.get("event"),"ref":run.get("head_branch"),"commit_sha":sha},
+      "run":{"run_id":rid,"run_number":run.get("run_number"),"run_attempt":att,"status":run.get("status"),
+        "conclusion":run.get("conclusion"),"url":run.get("html_url"),"created_at":run.get("created_at"),"updated_at":run.get("updated_at")},
+      "jobs":sorted(jobs,key=lambda x:x["name"]),"workflow_logs":log_binding,"verification_report":report_binding,
+      "traceability_validation_status":traceability_status,"artifacts":sorted(artifacts,key=lambda x:x["name"]),
+      "errors":errors,"chain":{"verification_report_sha256":report_binding.get("sha256") if report_binding else None,
+        "verification_report_artifact_digest":report_binding.get("artifact_digest") if report_binding else None,
+        "workflow_run_id":rid,"commit_sha":sha,"workflow_logs_archive_sha256":log_binding["archive_sha256"]},
+      "limitations":["The manifest artifact's own ZIP digest is recorded by GitHub after upload and cannot be self-embedded.",
+        "Job log archive digest covers the downloaded run log ZIP; individual log text is not reinterpreted as test evidence.",
+        "Skipped tests remain skipped and are never counted as passed."]}
+
+def main():
+    out=Path(os.environ.get("VERIFICATION_MANIFEST_PATH","artifacts/verification-manifest/verification-manifest.json"))
+    out.parent.mkdir(parents=True,exist_ok=True)
+    try: manifest=build_manifest()
+    except (ManifestError,ValueError,KeyError,TypeError) as exc:
+        manifest={"schema_version":"1.0","manifest_type":"governed-ci-verification-evidence","status":"FAIL",
+          "errors":[str(exc)],"source":{"repository":os.environ.get("GITHUB_REPOSITORY"),"commit_sha":os.environ.get("GITHUB_SHA")},
+          "run":{"run_id":os.environ.get("GITHUB_RUN_ID"),"run_attempt":os.environ.get("GITHUB_RUN_ATTEMPT")}}
+    tmp=out.with_suffix(out.suffix+".tmp"); tmp.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n",encoding="utf-8"); tmp.replace(out)
+    print(json.dumps(manifest,indent=2,sort_keys=True))
+    return 0 if manifest.get("status")=="PASS" else 1
+
+if __name__=="__main__": raise SystemExit(main())
