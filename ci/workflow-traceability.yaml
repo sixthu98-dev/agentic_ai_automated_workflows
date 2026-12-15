@@ -1,0 +1,182 @@
+schema_version: "1.0"
+mapping_id: governed-ci-main-2026-12-15
+workflow:
+  path: .github/workflows/governed-ci.yml
+  source_ref: 7c8de1b4c1613033525a18f4499b08b7dd28c68b
+  blob_sha1: f1ceb3c69c2a4404d6164b33a8c502b8bc2fc792
+checks:
+  - check_id: m1-strict-contract
+    job_id: governed-verification-pipeline
+    step_name: Run M1 strict evidence contract tests
+    command_contains:
+      - artifacts/m1-contract-tests/m1-contract-tests.xml
+      - tests/test_m1_contract_schemas.py
+    source_paths:
+      - tests/test_m1_contract_schemas.py
+      - tests/test_milestone_evidence.py
+      - tests/test_m1_junit_contract.py
+      - tests/test_m1_integrity.py
+      - tests/test_m1_evidence_packager.py
+      - tests/test_m1_image_provenance.py
+      - tests/test_m1_plane3_attestation.py
+      - tests/test_m1_evidence_lock.py
+    junit_paths:
+      - artifacts/m1-contract-tests/m1-contract-tests.xml
+    upload:
+      step_name: Upload M1 contract test JUnit evidence
+      path_contains: artifacts/m1-contract-tests/
+  - check_id: ev-m1-02-sqlite-crash-replay
+    job_id: governed-verification-pipeline
+    step_name: Execute EV-M1-02 SQLite crash-replay reference conformance
+    command_contains:
+      - tests/test_m1_sqlite_crash_replay.py
+      - artifacts/m1/EV-M1-02/junit.xml
+    source_paths:
+      - tests/test_m1_sqlite_crash_replay.py
+    junit_paths:
+      - artifacts/m1/EV-M1-02/junit.xml
+    upload:
+      step_name: Upload EV-M1-02 per-gate JUnit evidence
+      path_contains: artifacts/m1/EV-M1-02/
+  - check_id: protocol-message-contract
+    job_id: governed-verification-pipeline
+    step_name: Run governed verification gates
+    command_contains:
+      - scripts/run_workflow_db_ci.py
+    runner:
+      path: scripts/run_workflow_db_ci.py
+      contains:
+        - protocol_message_contract
+        - tests/test_protocol_message_contract.py
+        - protocol-message-contract.xml
+    source_paths:
+      - tests/test_protocol_message_contract.py
+    junit_paths:
+      - artifacts/test-evidence/protocol-message-contract.xml
+    upload:
+      step_name: Upload governed verification evidence
+      path_contains: artifacts/test-evidence/
+  - check_id: eval-batch-slo
+    job_id: governed-verification-pipeline
+    step_name: Run governed verification gates
+    command_contains:
+      - scripts/run_workflow_db_ci.py
+    runner:
+      path: scripts/run_workflow_db_ci.py
+      contains:
+        - eval_batch_slo
+        - tests/test_eval_batch_slo.py
+        - eval-batch-slo.xml
+    source_paths:
+      - tests/test_eval_batch_slo.py
+    junit_paths:
+      - artifacts/test-evidence/eval-batch-slo.xml
+    upload:
+      step_name: Upload governed verification evidence
+      path_contains: artifacts/test-evidence/
+  - check_id: node-smoke
+    job_id: governed-verification-pipeline
+    step_name: Run governed verification gates
+    command_contains:
+      - scripts/run_workflow_db_ci.py
+    runner:
+      path: scripts/run_workflow_db_ci.py
+      contains:
+        - node_smoke
+        - npm
+        - test:ci
+        - node-client.xml
+    source_paths:
+      - package.json
+      - tests/node-client.test.cjs
+      - tests/runtime-diagnostics.test.cjs
+    junit_paths:
+      - artifacts/test-evidence/node-client.xml
+    upload:
+      step_name: Upload governed verification evidence
+      path_contains: artifacts/test-evidence/
+  - check_id: junit-evidence-verification
+    job_id: governed-verification-pipeline
+    step_name: Run governed verification gates
+    command_contains:
+      - scripts/run_workflow_db_ci.py
+    runner:
+      path: scripts/ci_extra_checks.py
+      contains:
+        - REQUIRED_CHECKS
+        - protocol-message-contract.xml
+        - eval-batch-slo.xml
+        - node-client.xml
+        - verification-report.json
+        - pytest.xml
+    source_paths:
+      - scripts/ci_extra_checks.py
+    junit_paths: []
+    report_paths:
+      - artifacts/test-evidence/verification-report.json
+    upload:
+      step_name: Upload governed verification evidence
+      path_contains: artifacts/test-evidence/
+  - check_id: postgresql-force-rls
+    job_id: postgresql-force-rls-integration
+    step_name: Execute FORCE RLS integration tests and collect evidence
+    command_contains:
+      - tests/integration/test_claim_check_rls.py
+      - artifacts/postgresql-rls/pytest.xml
+    source_paths:
+      - tests/integration/test_claim_check_rls.py
+      - migrations/001_claim_check_rls.sql
+    junit_paths:
+      - artifacts/postgresql-rls/pytest.xml
+    upload:
+      step_name: Upload PostgreSQL RLS verification evidence
+      path_contains: artifacts/postgresql-rls/
+  - check_id: aras-native-runtime-conformance
+    job_id: aras-native-runtime-conformance
+    step_name: Execute native framework conformance suites
+    command_contains:
+      - scripts/run_aras_native_conformance.py
+    runner:
+      path: scripts/run_aras_native_conformance.py
+      contains:
+        - tests/native/test_aras_native_conformance.py
+        - langgraph
+        - openai_agents
+        - google_adk
+        - -junitxml=
+        - -junit.xml
+    source_paths:
+      - scripts/run_aras_native_conformance.py
+      - tests/native/test_aras_native_conformance.py
+    junit_patterns:
+      - artifacts/aras-native-conformance/{runtime}-junit.xml
+    upload:
+      step_name: Upload per-runtime JUnit and aggregate ARAS evidence
+      path_contains: artifacts/aras-native-conformance/
+    notes: Per-runtime filenames are generated dynamically by the runner; the pattern is verified against runner source.
+  - check_id: full-regression-python
+    job_id: full-regression
+    step_name: Run full repository regression suite
+    command_contains:
+      - artifacts/full-regression/pytest.xml
+      - python -m pytest
+    source_paths:
+      - tests
+    junit_paths:
+      - artifacts/full-regression/pytest.xml
+    upload:
+      step_name: Upload full regression evidence
+      path_contains: artifacts/full-regression/
+  - check_id: full-regression-node
+    job_id: full-regression
+    step_name: Run full repository regression suite
+    command_contains:
+      - npm run test:ci
+    source_paths:
+      - package.json
+      - tests/node-client.test.cjs
+      - tests/runtime-diagnostics.test.cjs
+    junit_paths: []
+    upload:
+      step_name: Upload full regression evidence
+      path_contains: artifacts/full-regression/
