@@ -113,8 +113,29 @@ def build_manifest():
     if traceability_status!="PASS": errors.append("traceability validation is not PASS")
     for job in jobs:
         if job["status"]!="completed" or job["conclusion"]!="success": errors.append(f"Job did not succeed: {job['name']} ({job['conclusion']})")
-    logs_url=f"{root}/actions/runs/{rid}/logs"; logs=request_bytes(logs_url,token)
-    log_binding={"api_url":logs_url,"run_url":run.get("html_url"),"archive_sha256":digest(logs),"archive_size_bytes":len(logs),"digest_algorithm":"SHA-256"}
+    job_logs=[]
+    for job in jobs:
+        job_id=job.get("job_id")
+        if not job_id:
+            errors.append(f"Missing job ID for log binding: {job['name']}")
+            job_logs.append({"name":job["name"],"status":"UNAVAILABLE"})
+            continue
+        log_url=f"{root}/actions/jobs/{job_id}/logs"
+        try:
+            log_archive=request_bytes(log_url,token)
+            log_record={"job_id":job_id,"name":job["name"],"api_url":log_url,
+                "archive_sha256":digest(log_archive),"archive_size_bytes":len(log_archive),
+                "digest_algorithm":"SHA-256","status":"VERIFIED"}
+            job["logs_sha256"]=log_record["archive_sha256"]
+            job["logs_size_bytes"]=len(log_archive)
+        except ManifestError as exc:
+            errors.append(f"Unable to verify workflow job log for {job['name']}: {exc}")
+            log_record={"job_id":job_id,"name":job["name"],"api_url":log_url,
+                "status":"UNAVAILABLE","error":str(exc)}
+        job_logs.append(log_record)
+    log_hash_input=json.dumps(job_logs,sort_keys=True,separators=(",",":")).encode("utf-8")
+    log_binding={"run_url":run.get("html_url"),"jobs":job_logs,
+        "aggregate_sha256":digest(log_hash_input),"digest_algorithm":"SHA-256"}
     status="PASS" if not errors and run.get("conclusion")=="success" else "FAIL"
     return {"schema_version":"1.0","manifest_type":"governed-ci-verification-evidence","status":status,
       "generated_at_utc":datetime.now(timezone.utc).isoformat(),
@@ -127,7 +148,7 @@ def build_manifest():
       "traceability_validation_status":traceability_status,"artifacts":sorted(artifacts,key=lambda x:x["name"]),
       "errors":errors,"chain":{"verification_report_sha256":report_binding.get("sha256") if report_binding else None,
         "verification_report_artifact_digest":report_binding.get("artifact_digest") if report_binding else None,
-        "workflow_run_id":rid,"commit_sha":sha,"workflow_logs_archive_sha256":log_binding["archive_sha256"]},
+        "workflow_run_id":rid,"commit_sha":sha,"workflow_logs_aggregate_sha256":log_binding["aggregate_sha256"]},
       "limitations":["The manifest artifact's own ZIP digest is recorded by GitHub after upload and cannot be self-embedded.",
         "Job log archive digest covers the downloaded run log ZIP; individual log text is not reinterpreted as test evidence.",
         "Skipped tests remain skipped and are never counted as passed."]}
