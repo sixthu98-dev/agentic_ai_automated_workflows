@@ -11,7 +11,7 @@ from scripts.validate_ci_traceability import validate_mapping
 
 def git_blob_sha1(text: str) -> str:
     payload = text.encode()
-    return hashlib.sha1(f"blob {len(payload)}\\0".encode() + payload).hexdigest()
+    return hashlib.sha1(f"blob {len(payload)}\0".encode() + payload).hexdigest()
 
 
 def fixture(tmp_path: Path):
@@ -31,8 +31,8 @@ jobs:
           path: artifacts/
 """
     (tmp_path / ".github/workflows/ci.yml").write_text(workflow_text)
-    (tmp_path / "tests/test_sample.py").write_text("def test_sample(): pass\\n")
-    (tmp_path / "scripts/runner.py").write_text("gate_id = 'sample'\\n")
+    (tmp_path / "tests/test_sample.py").write_text("def test_sample(): pass\n")
+    (tmp_path / "scripts/runner.py").write_text("gate_id = 'sample'\n")
     mapping = {
         "schema_version": "1.0",
         "workflow": {
