@@ -3,7 +3,7 @@ mapping_id: governed-ci-main-2026-12-15
 workflow:
   path: .github/workflows/governed-ci.yml
   source_ref: 7c8de1b4c1613033525a18f4499b08b7dd28c68b
-  blob_sha1: 66fb084daf351f2cdff908ae3d3508f2162547f6
+  blob_sha1: f1ceb3c69c2a4404d6164b33a8c502b8bc2fc792
 checks:
   - check_id: m1-strict-contract
     job_id: governed-verification-pipeline
