@@ -33,7 +33,15 @@ def parse_junit(data: bytes, archive_path: str) -> dict[str, Any]:
         for key in counts:
             try: counts[key]+=int(suite.attrib.get(key,"0"))
             except (TypeError,ValueError) as exc: raise ManifestError(f"Invalid JUnit {key}: {archive_path}") from exc
-    return {"path":archive_path,"sha256":digest(data),**counts}
+    skipped_cases=[]
+    for suite in suites:
+        for case in suite.findall(".//testcase"):
+            skipped=case.find("skipped")
+            if skipped is not None:
+                reason=skipped.attrib.get("message") or (skipped.text or "").strip() or "unspecified"
+                skipped_cases.append({"classname":case.attrib.get("classname"),
+                    "name":case.attrib.get("name"),"reason":reason})
+    return {"path":archive_path,"sha256":digest(data),**counts,"skipped_cases":skipped_cases}
 
 def request_bytes(url: str, token: str) -> bytes:
     req=urllib.request.Request(url,headers={"Accept":"application/vnd.github+json","Authorization":f"Bearer {token}","X-GitHub-Api-Version":"2022-11-28","User-Agent":"governed-ci-evidence-manifest"})
