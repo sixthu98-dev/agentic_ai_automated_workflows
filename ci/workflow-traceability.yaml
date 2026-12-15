@@ -1,9 +1,9 @@
 schema_version: "1.0"
-mapping_id: governed-ci-main-2026-12-15
+mapping_id: governed-ci-multibranch-2026-12-15
 workflow:
   path: .github/workflows/governed-ci.yml
-  source_ref: 7c8de1b4c1613033525a18f4499b08b7dd28c68b
-  blob_sha1: f1ceb3c69c2a4404d6164b33a8c502b8bc2fc792
+  source_ref: 2acab393f52391d451781eedf699de48f50d1e37
+  blob_sha1: 9007f43cf8a78b580d264472d305fd8fe283e540
 checks:
   - check_id: m1-strict-contract
     job_id: governed-verification-pipeline
@@ -180,3 +180,11 @@ checks:
     upload:
       step_name: Upload full regression evidence
       path_contains: artifacts/full-regression/
+  - check_id: verification-manifest-identity-contract
+    job_id: verification-evidence-manifest
+    step_name: Test verification manifest parser
+    command_contains:
+      - python -m unittest discover -s tests -p test_verification_manifest.py
+    source_paths:
+      - scripts/build_verification_manifest.py
+      - tests/test_verification_manifest.py
