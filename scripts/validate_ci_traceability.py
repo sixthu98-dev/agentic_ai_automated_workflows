@@ -113,10 +113,8 @@ def validate_mapping(mapping: Any, root: Path = ROOT) -> dict[str, Any]:
         for source in check.get("source_paths", []):
             if not isinstance(source, str) or not (root / source).exists():
                 errors.append(f"{check_id}: missing test/source path: {source!r}")
-        for junit in check.get("junit_paths", []):
-            if not isinstance(junit, str) or junit not in run_text:
-                errors.append(f"{check_id}: JUnit path is not declared by mapped step: {junit!r}")
         runner = check.get("runner")
+        runner_text = ""
         if runner is not None:
             if not isinstance(runner, dict) or not isinstance(runner.get("path"), str):
                 errors.append(f"{check_id}: runner.path must be provided")
@@ -125,6 +123,12 @@ def validate_mapping(mapping: Any, root: Path = ROOT) -> dict[str, Any]:
                 for fragment in runner.get("contains", []):
                     if not isinstance(fragment, str) or fragment not in runner_text:
                         errors.append(f"{check_id}: runner {runner['path']} missing fragment {fragment!r}")
+        for junit in check.get("junit_paths", []):
+            if not isinstance(junit, str) or (junit not in run_text and Path(junit).name not in runner_text):
+                errors.append(f"{check_id}: JUnit path is not declared by mapped step or runner: {junit!r}")
+        for report_path in check.get("report_paths", []):
+            if not isinstance(report_path, str) or Path(report_path).name not in runner_text:
+                errors.append(f"{check_id}: report path is not declared by mapped runner: {report_path!r}")
         for pattern in check.get("junit_patterns", []):
             if not isinstance(pattern, str):
                 errors.append(f"{check_id}: JUnit pattern must be a string")
