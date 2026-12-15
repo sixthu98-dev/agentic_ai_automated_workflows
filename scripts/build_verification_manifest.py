@@ -87,7 +87,7 @@ def build_manifest():
     artifacts=[]; report_binding=None; traceability_status=None
     for item in artifacts_data.get("artifacts",[]):
         name=item.get("name","")
-        if not any(name.startswith(p) for p in PREFIXES): continue
+        if name not in required: continue
         seen_artifacts.add(name)
         run_ref=item.get("workflow_run") or {}
         if run_ref.get("id")!=rid or run_ref.get("head_sha")!=sha:
@@ -133,10 +133,12 @@ def build_manifest():
             log_record={"job_id":job_id,"name":job["name"],"api_url":log_url,
                 "status":"UNAVAILABLE","error":str(exc)}
         job_logs.append(log_record)
+    job_logs.sort(key=lambda item:item.get("name",""))
     log_hash_input=json.dumps(job_logs,sort_keys=True,separators=(",",":")).encode("utf-8")
     log_binding={"run_url":run.get("html_url"),"jobs":job_logs,
         "aggregate_sha256":digest(log_hash_input),"digest_algorithm":"SHA-256"}
-    status="PASS" if not errors and run.get("conclusion")=="success" else "FAIL"
+    upstream_jobs_pass=all(job.get("status")=="completed" and job.get("conclusion")=="success" for job in jobs)
+    status="PASS" if not errors and upstream_jobs_pass else "FAIL"
     return {"schema_version":"1.0","manifest_type":"governed-ci-verification-evidence","status":status,
       "generated_at_utc":datetime.now(timezone.utc).isoformat(),
       "source":{"repository":repo,"workflow":run.get("name"),"workflow_path":run.get("path"),
