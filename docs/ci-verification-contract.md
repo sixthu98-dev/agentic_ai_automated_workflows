@@ -20,6 +20,8 @@ The `governed-verification-pipeline` job is the fast, fail-closed governance lay
 
 The runner removes previous generated evidence before starting. It writes `gate-results.json` after every gate, records each command and exit code, then writes a terminal `COMPLETED` state. The report generator will not mark a gate PASS without a matching successful process exit, expected JUnit path, and valid JUnit evidence. Missing, stale, malformed or failed evidence is fail-closed.
 
+Each `gate-results.json` also records `workflow_context`: whether the run came from GitHub Actions or a local invocation, the triggering event, repository, workflow, run ID and attempt, actor, ref, and commit SHA. Pull-request runs additionally record the PR number, base ref, and head SHA. The verification report copies this context, and its hash of `gate-results.json` binds that provenance to the reported test evidence. GitHub Actions rejects missing or mismatched run/PR context before artifacts are uploaded.
+
 The report records `extra.total=4`. Node execution remains a supplemental `node_smoke` check and is included in `junit_evidence`.
 
 Artifacts:

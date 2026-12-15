@@ -74,6 +74,43 @@ def _gate_status(
     return "PASS"
 
 
+def _workflow_context_error(
+    context: Any, source_sha: Any
+) -> str | None:
+    if not isinstance(context, Mapping):
+        return "workflow_context is missing or is not an object"
+    if context.get("source") == "local":
+        return None
+    if context.get("source") != "github_actions":
+        return "workflow_context.source is unsupported"
+
+    required = (
+        "event_name",
+        "repository",
+        "workflow",
+        "run_id",
+        "run_attempt",
+        "actor",
+        "ref",
+        "commit_sha",
+    )
+    if any(not isinstance(context.get(name), str) or not context[name] for name in required):
+        return "workflow_context is missing required GitHub Actions provenance"
+    if context.get("commit_sha") != source_sha:
+        return "workflow_context.commit_sha does not match source_sha"
+
+    pull_request = context.get("pull_request")
+    if context["event_name"] == "pull_request":
+        if not isinstance(pull_request, Mapping) or any(
+            not isinstance(pull_request.get(name), str) or not pull_request[name]
+            for name in ("number", "base_ref", "head_sha")
+        ):
+            return "workflow_context is missing pull request provenance"
+    elif pull_request is not None:
+        return "workflow_context has unexpected pull request provenance"
+    return None
+
+
 def build_verification_report(
     gate_results: Any, evidence_dir: Path, root: Path = ROOT
 ) -> dict[str, Any]:
@@ -98,6 +135,19 @@ def build_verification_report(
         report["errors"].append("gate execution did not complete")
         report["required_checks"]["junit_evidence"] = "FAIL"
         return report
+
+    context_error = _workflow_context_error(
+        gate_results.get("workflow_context"), gate_results.get("source_sha")
+    )
+    if context_error:
+        report["errors"].append(context_error)
+        report["required_checks"]["junit_evidence"] = "FAIL"
+        return report
+    report["execution"] = {
+        "execution_id": gate_results.get("execution_id"),
+        "source_sha": gate_results.get("source_sha"),
+        "workflow_context": gate_results["workflow_context"],
+    }
 
     gates = gate_results.get("gates")
     if not isinstance(gates, Mapping):
