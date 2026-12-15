@@ -3,7 +3,7 @@ mapping_id: governed-ci-main-2026-12-15
 workflow:
   path: .github/workflows/governed-ci.yml
   source_ref: 43b0fd729e8ce5bfcc247b21c91252b4f60b7f18
-  blob_sha1: f378832c09807e2ea3c9960e4db5feb7378d8490
+  blob_sha1: 66fb084daf351f2cdff908ae3d3508f2162547f6
 checks:
   - check_id: m1-strict-contract
     job_id: governed-verification-pipeline
@@ -108,10 +108,11 @@ checks:
         - eval-batch-slo.xml
         - node-client.xml
         - verification-report.json
+        - pytest.xml
     source_paths:
       - scripts/ci_extra_checks.py
-    junit_paths:
-      - artifacts/test-evidence/pytest.xml
+    junit_paths: []
+    report_paths:
       - artifacts/test-evidence/verification-report.json
     upload:
       step_name: Upload governed verification evidence
