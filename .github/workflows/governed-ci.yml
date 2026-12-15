@@ -54,6 +54,19 @@ jobs:
       - name: Enforce commit-bound governed evidence
         env:
           EXPECTED_SOURCE_SHA: ${{ github.sha }}
+          EXPECTED_EVENT_NAME: ${{ github.event_name }}
+          EXPECTED_REPOSITORY: ${{ github.repository }}
+          EXPECTED_WORKFLOW: ${{ github.workflow }}
+          EXPECTED_RUN_ID: ${{ github.run_id }}
+          EXPECTED_RUN_ATTEMPT: ${{ github.run_attempt }}
+          EXPECTED_ACTOR: ${{ github.actor }}
+          EXPECTED_REF: ${{ github.ref }}
+          EXPECTED_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+          EXPECTED_PR_BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+          EXPECTED_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
+          AUDIT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+          AUDIT_PR_BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+          AUDIT_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
         run: |
           python - <<'PY'
           import hashlib
@@ -71,6 +84,33 @@ jobs:
           expected = os.environ["EXPECTED_SOURCE_SHA"]
           if not expected or gates.get("source_sha") != expected:
               raise SystemExit("FAIL: gate evidence source_sha does not match this workflow commit")
+          context = gates.get("workflow_context", {})
+          expected_context = {
+              "source": "github_actions",
+              "event_name": os.environ["EXPECTED_EVENT_NAME"],
+              "repository": os.environ["EXPECTED_REPOSITORY"],
+              "workflow": os.environ["EXPECTED_WORKFLOW"],
+              "run_id": os.environ["EXPECTED_RUN_ID"],
+              "run_attempt": os.environ["EXPECTED_RUN_ATTEMPT"],
+              "actor": os.environ["EXPECTED_ACTOR"],
+              "ref": os.environ["EXPECTED_REF"],
+              "commit_sha": expected,
+          }
+          for name, value in expected_context.items():
+              if context.get(name) != value:
+                  raise SystemExit(f"FAIL: workflow audit context {name} does not match this run")
+          if context.get("event_name") == "pull_request":
+              expected_pr = {
+                  "number": os.environ["EXPECTED_PR_NUMBER"],
+                  "base_ref": os.environ["EXPECTED_PR_BASE_REF"],
+                  "head_sha": os.environ["EXPECTED_PR_HEAD_SHA"],
+              }
+              if any(not value for value in expected_pr.values()):
+                  raise SystemExit("FAIL: required pull request audit context is missing")
+              if context.get("pull_request") != expected_pr:
+                  raise SystemExit("FAIL: pull request audit context does not match this event")
+          elif context.get("pull_request") is not None:
+              raise SystemExit("FAIL: unexpected pull request audit context")
           if gates.get("execution_status") != "COMPLETED":
               raise SystemExit("FAIL: governed test execution is incomplete")
           required = (

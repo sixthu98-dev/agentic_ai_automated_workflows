@@ -19,6 +19,11 @@ def valid_gate_results():
         "schema_version": "1.0",
         "execution_id": "test-execution",
         "execution_status": "COMPLETED",
+        "workflow_context": {
+            "source": "local",
+            "event_name": "local",
+            "pull_request": None,
+        },
         "gates": {
             "protocol_message_contract": {
                 "status": "PASS",
@@ -83,6 +88,62 @@ def test_verification_report_binds_pass_to_actual_gate_results(tmp_path):
         "junit_evidence": "PASS",
     }
     assert report["supplemental_checks"]["node_smoke"] == "PASS"
+    assert report["execution"] == {
+        "execution_id": "test-execution",
+        "source_sha": None,
+        "workflow_context": valid_gate_results()["workflow_context"],
+    }
+
+
+def test_verification_report_records_and_checks_pull_request_provenance(tmp_path):
+    evidence = populate_evidence(tmp_path)
+    results = valid_gate_results()
+    results["source_sha"] = "commit-sha"
+    results["workflow_context"] = {
+        "source": "github_actions",
+        "event_name": "pull_request",
+        "repository": "example/project",
+        "workflow": "Governed Engineering Control Loop",
+        "run_id": "123",
+        "run_attempt": "2",
+        "actor": "contributor",
+        "ref": "refs/pull/42/merge",
+        "commit_sha": "commit-sha",
+        "pull_request": {
+            "number": "42",
+            "base_ref": "main",
+            "head_sha": "pr-head-sha",
+        },
+    }
+
+    report = build_verification_report(results, evidence, root=tmp_path)
+
+    assert report["status"] == "PASS"
+    assert report["execution"]["workflow_context"] == results["workflow_context"]
+
+
+def test_verification_report_fails_when_pull_request_provenance_is_incomplete(tmp_path):
+    evidence = populate_evidence(tmp_path)
+    results = valid_gate_results()
+    results["workflow_context"] = {
+        "source": "github_actions",
+        "event_name": "pull_request",
+        "repository": "example/project",
+        "workflow": "Governed Engineering Control Loop",
+        "run_id": "123",
+        "run_attempt": "1",
+        "actor": "contributor",
+        "ref": "refs/pull/42/merge",
+        "commit_sha": "commit-sha",
+        "pull_request": {"number": "42", "base_ref": "main"},
+    }
+    results["source_sha"] = "commit-sha"
+
+    report = build_verification_report(results, evidence, root=tmp_path)
+
+    assert report["status"] == "FAIL"
+    assert report["required_checks"]["junit_evidence"] == "FAIL"
+    assert any("pull request provenance" in error for error in report["errors"])
 
 
 def test_verification_report_does_not_pass_missing_gate_attestation(tmp_path):

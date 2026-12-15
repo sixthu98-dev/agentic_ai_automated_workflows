@@ -21,6 +21,30 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def workflow_context() -> dict[str, Any]:
+    is_github_actions = os.environ.get("GITHUB_ACTIONS") == "true"
+    event_name = os.environ.get("GITHUB_EVENT_NAME") if is_github_actions else "local"
+    pull_request = None
+    if event_name == "pull_request":
+        pull_request = {
+            "number": os.environ.get("AUDIT_PR_NUMBER"),
+            "base_ref": os.environ.get("AUDIT_PR_BASE_REF"),
+            "head_sha": os.environ.get("AUDIT_PR_HEAD_SHA"),
+        }
+    return {
+        "source": "github_actions" if is_github_actions else "local",
+        "event_name": event_name,
+        "repository": os.environ.get("GITHUB_REPOSITORY"),
+        "workflow": os.environ.get("GITHUB_WORKFLOW"),
+        "run_id": os.environ.get("GITHUB_RUN_ID"),
+        "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+        "actor": os.environ.get("GITHUB_ACTOR"),
+        "ref": os.environ.get("GITHUB_REF"),
+        "commit_sha": os.environ.get("GITHUB_SHA"),
+        "pull_request": pull_request,
+    }
+
+
 def write_json(path: Path, value: dict[str, Any]) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(
@@ -104,6 +128,7 @@ def main() -> int:
         "execution_id": str(uuid.uuid4()),
         "execution_status": "RUNNING",
         "source_sha": os.environ.get("GITHUB_SHA"),
+        "workflow_context": workflow_context(),
         "started_at": utc_now(),
         "gates": {
             "protocol_message_contract": {"status": "NOT_RUN"},
