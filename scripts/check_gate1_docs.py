@@ -68,6 +68,31 @@ def main():
   if code not in contract: errors.append(f"reason code not in decision contract: {code}")
  for item in ("G1-M01","G1-M02","G1-M03","G1-M04","G1-C01"):
   if item not in canonical or item not in contract or item not in matrix: errors.append(f"module/control mismatch {item}")
+ provider_suite=ROOT/"tests/test_perplexity_provider_adapter.py"
+ provider_doc=ROOT/"docs/perplexity-orchestrator-provider.md"
+ if not provider_suite.is_file(): errors.append("missing Perplexity provider traceability test suite")
+ else:
+  provider_source=provider_suite.read_text()
+  for n in range(1,10):
+   test_id=f"PXP-TC-{n:02d}"
+   req_id=f"PXP-REQ-{n:02d}"
+   if test_id not in matrix or req_id not in matrix:
+    errors.append(f"missing Perplexity traceability identifier: {test_id}/{req_id}")
+   if req_id not in provider_doc:
+    errors.append(f"Perplexity requirement missing from provider documentation: {req_id}")
+  for test_name in (
+   "test_provider_uses_openai_compatible_chat_completions_contract",
+   "test_provider_requires_api_key_without_injected_client",
+   "test_provider_rejects_invalid_request_values",
+   "test_provider_rejects_malformed_response",
+   "test_ipl_denies_unlisted_provider_model_before_execution",
+   "test_router_denies_unknown_provider_even_when_policy_lists_route",
+   "test_router_authorizes_then_dispatches_to_selected_provider",
+   "test_router_validates_token_limit_after_governance",
+   "test_provider_default_endpoint_is_perplexity_orchestrator",
+  ):
+   if f"def {test_name}" not in provider_source:
+    errors.append(f"Perplexity traceability test missing: {test_name}")
  report={"status":"PASS" if not errors else "FAIL","source_sha":os.getenv("EXPECTED_SOURCE_SHA","LOCAL_UNBOUND"),"pr_head_sha":os.getenv("PR_HEAD_SHA","LOCAL_UNBOUND"),"documents_checked":[str(p.relative_to(ROOT)) for p in DOCS],"schema":str(schema_path.relative_to(ROOT)),"errors":errors}
  out=ROOT/"artifacts/test-evidence/gate1/documentation-validation.json"; out.parent.mkdir(parents=True,exist_ok=True); out.write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")
  print(json.dumps(report,indent=2)); return 1 if errors else 0
