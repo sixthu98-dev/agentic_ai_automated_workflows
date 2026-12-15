@@ -38,6 +38,26 @@ jobs:
           cache: npm
       - name: Install locked Python test dependencies
         run: python -m pip install --disable-pip-version-check --requirement requirements-ci.txt
+      - name: Prepare M1 contract test evidence directory
+        run: mkdir -p artifacts/m1-contract-tests
+      - name: Run M1 strict evidence contract tests
+        run: python -m pytest -q --junitxml=artifacts/m1-contract-tests/m1-contract-tests.xml tests/test_m1_contract_schemas.py tests/test_milestone_evidence.py tests/test_m1_junit_contract.py tests/test_m1_integrity.py tests/test_m1_evidence_packager.py tests/test_m1_image_provenance.py tests/test_m1_plane3_attestation.py tests/test_m1_evidence_lock.py
+      - name: Prepare EV-M1-02 SQLite crash-replay evidence directory
+        if: always()
+        run: mkdir -p artifacts/m1/EV-M1-02
+      - name: Execute EV-M1-02 SQLite crash-replay reference conformance
+        if: always()
+        env:
+          PYTHONPATH: src
+        run: python -m pytest -q tests/test_m1_sqlite_crash_replay.py --junitxml=artifacts/m1/EV-M1-02/junit.xml
+      - name: Upload EV-M1-02 per-gate JUnit evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ev-m1-02-sqlite-reference-junit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/m1/EV-M1-02/
+          if-no-files-found: error
+          retention-days: 14
       - name: Install locked Node dependencies
         run: npm ci
       - name: Run governed verification gates
@@ -48,6 +68,14 @@ jobs:
         with:
           name: governed-ci-evidence-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/test-evidence/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload M1 contract test JUnit evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: m1-contract-test-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/m1-contract-tests/
           if-no-files-found: error
           retention-days: 14
 

@@ -1,0 +1,15 @@
+{
+  "schema_version": "m1-gate-expectations.v1",
+  "total_expected_tests": 13,
+  "gates": {
+    "EV-M1-01": {
+      "expected_tests": 5
+    },
+    "EV-M1-02": {
+      "expected_tests": 4
+    },
+    "EV-M1-03": {
+      "expected_tests": 4
+    }
+  }
+}
