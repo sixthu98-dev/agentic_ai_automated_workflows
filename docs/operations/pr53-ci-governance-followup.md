@@ -60,6 +60,7 @@ The manifest tests cover:
 - Missing, malformed, or non-object `GITHUB_EVENT_PATH` payloads.
 - Invalid `head` / `base` object shapes and invalid SHA formats.
 - PR and push event identity integration paths.
+- A refreshed workflow traceability mapping pins the updated workflow blob and maps the manifest identity contract test step to its implementation and test sources.
 - Checkout SHA mismatch.
 - Artifact workflow-run ID and source-head SHA mismatch.
 - Merged PR event without an actual merge SHA.
