@@ -181,3 +181,25 @@ This table is normative for AC-09. Each test case has one primary policy-domain 
 ## 10. Test-suite evidence boundary
 
 The `gate1-specification-contracts` CI job executes deterministic reference policy and schema tests. They validate normative tables and schemas, not production Gate 1 runtime, live Enterprise settings, or actual resolver/executor integration.
+
+## 11. Perplexity provider traceability
+
+This provider-specific mapping is separate from Gate 1. It records the PR #5 adapter and
+router contracts but does not change Gate 1 runtime acceptance status.
+
+| Requirement ID | Test ID | Policy domain | Scenario | Expected outcome | Evidence |
+|---|---|---|---|---|---|
+| PXP-REQ-01 | PXP-TC-01 | IPL_INTERNAL | OpenAI-compatible chat-completions request and response | Adapter returns provider content with the expected SDK shape | `test_provider_uses_openai_compatible_chat_completions_contract` |
+| PXP-REQ-02 | PXP-TC-02 | IPL_INTERNAL | Missing `PERPLEXITY_API_KEY` | Provider construction fails closed | `test_provider_requires_api_key_without_injected_client` |
+| PXP-REQ-03 | PXP-TC-03 | IPL_INTERNAL | Invalid model, token limit or message sequence | Adapter rejects invalid input | `test_provider_rejects_invalid_request_values` |
+| PXP-REQ-04 | PXP-TC-04 | IPL_INTERNAL | Missing or non-string chat-completions content | Adapter rejects malformed provider output | `test_provider_rejects_malformed_response` |
+| PXP-REQ-05 | PXP-TC-05 | IPL_INTERNAL | Unallowlisted provider/model route | Router denies before provider execution | `test_ipl_denies_unlisted_provider_model_before_execution` |
+| PXP-REQ-06 | PXP-TC-06 | IPL_INTERNAL | Allowlisted route with no registered provider | Router denies unregistered provider | `test_router_denies_unknown_provider_even_when_policy_lists_route` |
+| PXP-REQ-07 | PXP-TC-07 | IPL_INTERNAL | Allowlisted and registered provider/model route | Router dispatches once and returns provider content | `test_router_authorizes_then_dispatches_to_selected_provider` |
+| PXP-REQ-08 | PXP-TC-08 | IPL_INTERNAL | Invalid token limit on an authorized route | Request is rejected after governance | `test_router_validates_token_limit_after_governance` |
+| PXP-REQ-09 | PXP-TC-09 | IPL_INTERNAL | Supplied Orchestrator base URL | Adapter uses `https://api.perplexity.ai/orchestrator/v1` | `test_provider_default_endpoint_is_perplexity_orchestrator` |
+
+Evidence source: `tests/test_perplexity_provider_adapter.py`; focused CI gate:
+`perplexity_provider_adapter`; JUnit artifact:
+`artifacts/test-evidence/perplexity-provider-adapter.xml`. Live credential-backed
+provider verification remains a separate, not-yet-approved acceptance step.
