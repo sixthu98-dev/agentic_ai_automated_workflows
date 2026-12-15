@@ -60,6 +60,10 @@ jobs:
           retention-days: 14
       - name: Install locked Node dependencies
         run: npm ci
+      - name: Enforce SQL parameterization static gate
+        run: python scripts/check_sql_safety.py
+      - name: Test authenticated tenant identity and context primitives
+        run: python -m pytest -v tests/test_tenant_context_security.py
       - name: Run governed verification gates
         run: python scripts/run_workflow_db_ci.py
       - name: Upload governed verification evidence
@@ -109,14 +113,16 @@ jobs:
           python-version: "3.12"
       - name: Install PostgreSQL integration dependencies
         run: python -m pip install --disable-pip-version-check --requirement requirements-integration.txt
-      - name: Provision restricted runtime role and apply migration
+      - name: Provision restricted runtime role, signing key and migrations
         shell: bash
         env:
           PGPASSWORD: ci-local-postgres-admin
         run: |
           set -euo pipefail
           APP_PASSWORD="$(openssl rand -hex 32)"
+          CONTEXT_KEY="$(openssl rand -hex 32)"
           echo "::add-mask::$APP_PASSWORD"
+          echo "::add-mask::$CONTEXT_KEY"
 
           mkdir -p artifacts/postgresql-rls
 
@@ -133,12 +139,25 @@ jobs:
 
           psql --no-psqlrc --set=ON_ERROR_STOP=1 \
             --host=127.0.0.1 --username=postgres --dbname=claim_check_test \
-            --command="GRANT USAGE ON SCHEMA public TO claim_check_ci; GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE claim_check_artifacts TO claim_check_ci;"
+            --file=migrations/002_authenticated_tenant_context.sql
 
-          echo "::add-mask::$APP_PASSWORD"
+          psql --no-psqlrc --set=ON_ERROR_STOP=1 \
+            --host=127.0.0.1 --username=postgres --dbname=claim_check_test \
+            --set=context_key="$CONTEXT_KEY" <<'SQL'
+          INSERT INTO private.tenant_context_keys (key_id, key_material, active)
+          VALUES ('ci-broker-v1', decode(:'context_key', 'hex'), TRUE);
+          GRANT USAGE ON SCHEMA public TO claim_check_ci;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE claim_check_artifacts TO claim_check_ci;
+          GRANT EXECUTE ON FUNCTION public.current_authenticated_tenant_id() TO claim_check_ci;
+          SQL
+
           echo "DATABASE_URL=postgresql://claim_check_ci:$APP_PASSWORD@127.0.0.1:5432/claim_check_test" >> "$GITHUB_ENV"
+          echo "TENANT_CONTEXT_SIGNING_KEY_HEX=$CONTEXT_KEY" >> "$GITHUB_ENV"
+          echo "TENANT_CONTEXT_KEY_ID=ci-broker-v1" >> "$GITHUB_ENV"
       - name: Execute FORCE RLS integration tests and collect evidence
         shell: bash
+        env:
+          PYTHONPATH: .
         run: |
           set -euo pipefail
           mkdir -p artifacts/postgresql-rls
@@ -147,7 +166,7 @@ jobs:
             --command="SHOW server_version" \
             > artifacts/postgresql-rls/postgresql-version.txt
 
-          sha256sum migrations/001_claim_check_rls.sql \
+          sha256sum migrations/001_claim_check_rls.sql migrations/002_authenticated_tenant_context.sql \
             > artifacts/postgresql-rls/migration.sha256
 
           printf 'repository=%s\ncommit_sha=%s\nrun_id=%s\nrun_attempt=%s\nexecuted_at_utc=%s\n' \

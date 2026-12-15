@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import os
 import uuid
+import time
 
 import psycopg
 import pytest
+
+from integrations.security.tenant_context import sign_tenant_context
 
 
 pytestmark = [
@@ -45,6 +48,32 @@ def _insert_artifact(cursor: psycopg.Cursor, artifact_id: str, tenant_id: str) -
     )
 
 
+def _set_signed_context(cursor: psycopg.Cursor, tenant_id: str) -> None:
+    key = bytes.fromhex(os.environ["TENANT_CONTEXT_SIGNING_KEY_HEX"])
+    context = sign_tenant_context(
+        tenant_id=tenant_id,
+        principal_id="ci-principal-" + tenant_id,
+        key_id=os.environ["TENANT_CONTEXT_KEY_ID"],
+        signing_key=key,
+        issued_at=int(time.time()),
+    )
+    cursor.execute(
+        """
+        SELECT
+            set_config('app.current_tenant_id', %s, true),
+            set_config('app.current_principal_id', %s, true),
+            set_config('app.tenant_context_issued_at', %s, true),
+            set_config('app.tenant_context_nonce', %s, true),
+            set_config('app.tenant_context_key_id', %s, true),
+            set_config('app.tenant_context_signature', %s, true)
+        """,
+        (
+            context.tenant_id, context.principal_id, str(context.issued_at),
+            context.nonce, context.key_id, context.signature_hex,
+        ),
+    )
+
+
 def test_force_rls_denies_cross_tenant_read_and_write() -> None:
     artifact_id = str(uuid.uuid4())
 
@@ -63,9 +92,15 @@ def test_force_rls_denies_cross_tenant_read_and_write() -> None:
                 )
                 assert cursor.fetchone() == (False, False, True, True)
 
+                # Missing trusted context must expose no tenant rows.
                 cursor.execute(
-                    "SELECT set_config('app.current_tenant_id', 'tenant-a', true)"
+                    "SELECT set_config('app.current_tenant_id', %s, true)",
+                    ("tenant-a",),
                 )
+                cursor.execute("SELECT count(*) FROM claim_check_artifacts")
+                assert cursor.fetchone() == (0,)
+
+                _set_signed_context(cursor, "tenant-a")
                 _insert_artifact(cursor, artifact_id, "tenant-a")
 
                 cursor.execute(
@@ -80,14 +115,33 @@ def test_force_rls_denies_cross_tenant_read_and_write() -> None:
                     with connection.transaction():
                         _insert_artifact(cursor, str(uuid.uuid4()), "tenant-b")
 
+                # Adversarial tenant switch: change only the tenant GUC while
+                # retaining tenant-a's signature. The signed context must fail closed.
                 cursor.execute(
-                    "SELECT set_config('app.current_tenant_id', 'tenant-b', true)"
+                    "SELECT set_config('app.current_tenant_id', %s, true)",
+                    ("tenant-b",),
                 )
                 cursor.execute(
                     "SELECT count(*) FROM claim_check_artifacts WHERE artifact_id = %s",
                     (artifact_id,),
                 )
                 assert cursor.fetchone() == (0,)
+
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    with connection.transaction():
+                        _insert_artifact(cursor, str(uuid.uuid4()), "tenant-b")
+
+                # A complete broker-signed tenant-b context is valid, but sees no
+                # tenant-a rows. The runtime role cannot read the signing key table.
+                _set_signed_context(cursor, "tenant-b")
+                cursor.execute(
+                    "SELECT count(*) FROM claim_check_artifacts WHERE artifact_id = %s",
+                    (artifact_id,),
+                )
+                assert cursor.fetchone() == (0,)
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    with connection.transaction():
+                        cursor.execute("SELECT key_material FROM private.tenant_context_keys")
 
                 # RLS filters the invisible row; UPDATE normally affects zero rows.
                 cursor.execute(
