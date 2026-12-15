@@ -33,7 +33,7 @@ def _read_text(root: Path, relative: str, errors: list[str]) -> str | None:
 
 
 def _git_blob_sha1(content: bytes) -> str:
-    header = f"blob {len(content)}\\0".encode("ascii")
+    header = f"blob {len(content)}\0".encode("ascii")
     import hashlib
 
     return hashlib.sha1(header + content).hexdigest()
@@ -170,7 +170,7 @@ def main() -> int:
     except (OSError, yaml.YAMLError) as exc:
         report = {"schema_version": "1.0", "status": "FAIL", "checked": [], "errors": [str(exc)]}
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if report["status"] == "PASS" else 1
 
