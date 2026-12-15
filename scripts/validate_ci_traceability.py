@@ -13,7 +13,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MAPPING = ROOT / "ci" / "workflow-traceability.yaml"
-DEFAULT_REPORT = ROOT / "artifacts" / "traceability" / "traceability-validation.json"
+DEFAULT_REPORT = ROOT / "artifacts" / "test-evidence" / "traceability-validation.json"
 
 
 class TraceabilityError(ValueError):
@@ -51,6 +51,9 @@ def validate_mapping(mapping: Any, root: Path = ROOT) -> dict[str, Any]:
     workflow_path = workflow.get("path")
     if not isinstance(workflow_path, str) or not workflow_path:
         return {"status": "FAIL", "checked": checked, "errors": ["workflow.path is required"]}
+    source_ref = workflow.get("source_ref")
+    if not isinstance(source_ref, str) or len(source_ref) != 40 or any(char not in "0123456789abcdef" for char in source_ref):
+        errors.append("workflow.source_ref must be a full lowercase 40-character commit SHA")
     workflow_text = _read_text(root, workflow_path, errors)
     workflow_bytes = (root / workflow_path).read_bytes() if (root / workflow_path).is_file() else b""
     expected_blob = workflow.get("blob_sha1")
