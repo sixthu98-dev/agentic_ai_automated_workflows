@@ -2,7 +2,12 @@ name: Governed Engineering Control Loop
 
 on:
   pull_request:
-    branches: [main]
+    # These patterns are matched against the PR base (target) branch.
+    branches:
+      - main
+      - "feat/**"
+      - "fix/**"
+      - "chore/**"
   push:
     branches:
       - "feat/**"
