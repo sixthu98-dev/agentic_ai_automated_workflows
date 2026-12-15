@@ -1,5 +1,5 @@
 # Runtime HTTP services and HTTP-level regression tests.
 fastapi==0.115.12
 uvicorn==0.34.2
-openai==1.78.1
+openai==3.68.0
 httpx==0.28.1
