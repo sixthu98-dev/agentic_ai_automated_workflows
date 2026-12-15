@@ -2,7 +2,7 @@ schema_version: "1.0"
 mapping_id: governed-ci-main-2026-12-15
 workflow:
   path: .github/workflows/governed-ci.yml
-  source_ref: 43b0fd729e8ce5bfcc247b21c91252b4f60b7f18
+  source_ref: 7c8de1b4c1613033525a18f4499b08b7dd28c68b
   blob_sha1: 66fb084daf351f2cdff908ae3d3508f2162547f6
 checks:
   - check_id: m1-strict-contract
