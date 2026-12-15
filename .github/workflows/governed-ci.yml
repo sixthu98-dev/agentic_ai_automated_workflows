@@ -38,6 +38,8 @@ jobs:
           cache: npm
       - name: Install locked Python test dependencies
         run: python -m pip install --disable-pip-version-check --requirement requirements-ci.txt
+      - name: Validate CI workflow traceability mapping
+        run: python scripts/validate_ci_traceability.py
       - name: Prepare M1 contract test evidence directory
         run: mkdir -p artifacts/m1-contract-tests
       - name: Run M1 strict evidence contract tests
