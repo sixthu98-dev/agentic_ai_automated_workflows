@@ -1,6 +1,6 @@
 """Create a fail-closed manifest binding CI reports, artifacts, logs, run and commit."""
 from __future__ import annotations
-import hashlib, json, os, sys, urllib.error, urllib.parse, urllib.request
+import hashlib, json, os, sys, subprocess, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET, zipfile
 from datetime import datetime, timezone
 from io import BytesIO
@@ -43,6 +43,42 @@ def parse_junit(data: bytes, archive_path: str) -> dict[str, Any]:
                     "name":case.attrib.get("name"),"reason":reason})
     return {"path":archive_path,"sha256":digest(data),**counts,"skipped_cases":skipped_cases}
 
+def resolve_commit_identity(event_name: str, runner_sha: str, run_head_sha: str, event_payload: dict[str, Any]) -> dict[str, str | None]:
+    """Resolve distinct source-head, PR merge-ref, and base commit identities."""
+    if not runner_sha or not run_head_sha:
+        raise ManifestError("Missing runner SHA or workflow run head SHA")
+    if event_name == "pull_request":
+        pull_request = event_payload.get("pull_request")
+        if not isinstance(pull_request, dict):
+            raise ManifestError("pull_request event payload is missing pull_request object")
+        head = (pull_request.get("head") or {}).get("sha")
+        base = (pull_request.get("base") or {}).get("sha")
+        if not head or not base:
+            raise ManifestError("pull_request event payload is missing head/base SHA")
+        if head != run_head_sha:
+            raise ManifestError("PR source head SHA does not match workflow run head_sha")
+        return {
+            "head_commit_sha": head,
+            "merge_commit_sha": runner_sha,
+            "base_commit_sha": base,
+        }
+    if run_head_sha != runner_sha:
+        raise ManifestError("Runner SHA does not match workflow run head_sha")
+    return {
+        "head_commit_sha": run_head_sha,
+        "merge_commit_sha": None,
+        "base_commit_sha": None,
+    }
+
+def load_event_payload(path: str) -> dict[str, Any]:
+    try:
+        value = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ManifestError(f"Cannot read GitHub event payload: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ManifestError("GitHub event payload must be a JSON object")
+    return value
+
 def request_bytes(url: str, token: str) -> bytes:
     req=urllib.request.Request(url,headers={"Accept":"application/vnd.github+json","Authorization":f"Bearer {token}","X-GitHub-Api-Version":"2022-11-28","User-Agent":"governed-ci-evidence-manifest"})
     try:
@@ -76,8 +112,23 @@ def build_manifest():
     if not all((token,repo,run_id,attempt,sha)): raise ManifestError("Missing required GitHub runner identity environment")
     rid=int(run_id); att=int(attempt); root=f"{API}/repos/{repo}"
     run=api_json(f"{root}/actions/runs/{rid}",token)
-    if str(run.get("id"))!=run_id or run.get("head_sha")!=sha: raise ManifestError("Run ID or commit SHA does not match runner context")
+    if str(run.get("id"))!=run_id: raise ManifestError("Run ID does not match runner context")
     if int(run.get("run_attempt",att))!=att: raise ManifestError("Run attempt mismatch")
+    event_name=os.environ.get("GITHUB_EVENT_NAME") or run.get("event") or ""
+    event_path=os.environ.get("GITHUB_EVENT_PATH")
+    if event_name == "pull_request":
+        if not event_path: raise ManifestError("GITHUB_EVENT_PATH is required for pull_request identity validation")
+        event_payload=load_event_payload(event_path)
+    else:
+        event_payload={}
+    identity=resolve_commit_identity(event_name,sha,run.get("head_sha"),event_payload)
+    try:
+        checkout_sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True,stderr=subprocess.STDOUT).strip()
+    except (OSError,subprocess.CalledProcessError) as exc:
+        raise ManifestError(f"Cannot resolve checked-out commit SHA: {exc}") from exc
+    if checkout_sha != sha:
+        raise ManifestError("GITHUB_SHA does not match checked-out commit SHA")
+    head_sha=identity["head_commit_sha"]
     jobs_data=api_json(f"{root}/actions/runs/{rid}/jobs?per_page=100",token)
     jobs=[]; seen=set()
     for job in jobs_data.get("jobs",[]):
@@ -98,7 +149,7 @@ def build_manifest():
         if name not in required: continue
         seen_artifacts.add(name)
         run_ref=item.get("workflow_run") or {}
-        if run_ref.get("id")!=rid or run_ref.get("head_sha")!=sha:
+        if run_ref.get("id")!=rid or run_ref.get("head_sha")!=head_sha:
             errors.append(f"Artifact run/commit mismatch: {name}"); continue
         if item.get("expired"): errors.append(f"Artifact expired: {name}"); continue
         url=item.get("archive_download_url")
@@ -151,14 +202,18 @@ def build_manifest():
       "generated_at_utc":datetime.now(timezone.utc).isoformat(),
       "source":{"repository":repo,"workflow":run.get("name"),"workflow_path":run.get("path"),
         "workflow_ref":os.environ.get("GITHUB_WORKFLOW_REF"),"workflow_sha":os.environ.get("GITHUB_WORKFLOW_SHA"),
-        "event":run.get("event"),"ref":run.get("head_branch"),"commit_sha":sha},
+        "event":event_name,"ref":run.get("head_branch"),"commit_sha":head_sha,
+        "head_commit_sha":head_sha,"merge_commit_sha":identity["merge_commit_sha"],
+        "base_commit_sha":identity["base_commit_sha"]},
       "run":{"run_id":rid,"run_number":run.get("run_number"),"run_attempt":att,"status":run.get("status"),
         "conclusion":run.get("conclusion"),"url":run.get("html_url"),"created_at":run.get("created_at"),"updated_at":run.get("updated_at")},
       "jobs":sorted(jobs,key=lambda x:x["name"]),"workflow_logs":log_binding,"verification_report":report_binding,
       "traceability_validation_status":traceability_status,"artifacts":sorted(artifacts,key=lambda x:x["name"]),
       "errors":errors,"chain":{"verification_report_sha256":report_binding.get("sha256") if report_binding else None,
         "verification_report_artifact_digest":report_binding.get("artifact_digest") if report_binding else None,
-        "workflow_run_id":rid,"commit_sha":sha,"workflow_logs_aggregate_sha256":log_binding["aggregate_sha256"]},
+        "workflow_run_id":rid,"commit_sha":head_sha,"head_commit_sha":head_sha,
+        "merge_commit_sha":identity["merge_commit_sha"],"base_commit_sha":identity["base_commit_sha"],
+        "workflow_logs_aggregate_sha256":log_binding["aggregate_sha256"]},
       "limitations":["The manifest artifact's own ZIP digest is recorded by GitHub after upload and cannot be self-embedded.",
         "Job log archive digest covers the downloaded run log ZIP; individual log text is not reinterpreted as test evidence.",
         "Skipped tests remain skipped and are never counted as passed."]}
