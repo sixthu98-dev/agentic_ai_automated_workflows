@@ -60,13 +60,23 @@ The manifest tests cover:
 - Missing, malformed, or non-object `GITHUB_EVENT_PATH` payloads.
 - Invalid `head` / `base` object shapes and invalid SHA formats.
 - PR and push event identity integration paths.
-- A refreshed workflow traceability mapping pins the updated workflow blob and maps the manifest identity contract test step to its implementation and test sources.
 - Checkout SHA mismatch.
 - Artifact workflow-run ID and source-head SHA mismatch.
 - Merged PR event without an actual merge SHA.
 - JUnit hash, failure, error, and skipped-case semantics.
 
-## 6. Acceptance gates
+The mapping `ci/workflow-traceability.yaml` pins the governed workflow's exact Git blob SHA and maps the manifest identity test step to its implementation and test sources. Its refresh is intentionally fail-closed: the mapping must match the workflow blob exactly.
+
+## 6. CI rerun provenance
+
+- Workflow blob SHA: `9007f43cf8a78b580d264472d305fd8fe283e540`
+- Mapping blob SHA after refresh: `bf36dc0840864e6dfb973d7ce2eca8a8ecd036d3`
+- Mapping source reference: `2acab393f52391d451781eedf699de48f50d1e37`
+- Traceability refresh commit: `6895be87fcefc8dd96f03d677037a86a8d7f42c9`
+
+A new push/PR verification run must execute against the refreshed branch head. Earlier failed runs against `2acab393...` remain immutable historical evidence and must not be relabelled as passing.
+
+## 7. Acceptance gates
 
 1. Focused unit tests pass on the PR merge-ref workflow run.
 2. Governed verification, PostgreSQL FORCE-RLS, ARAS native conformance, and full regression jobs pass.
