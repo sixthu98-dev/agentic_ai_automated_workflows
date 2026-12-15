@@ -37,6 +37,7 @@ jobs:
         "schema_version": "1.0",
         "workflow": {
             "path": ".github/workflows/ci.yml",
+            "source_ref": "1" * 40,
             "blob_sha1": git_blob_sha1(workflow_text),
         },
         "checks": [{
